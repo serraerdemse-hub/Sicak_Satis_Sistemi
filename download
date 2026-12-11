@@ -1,0 +1,21 @@
+# Veri seti dosyalari repoya eklenmez (Kaggle'dan indirilir)
+*.csv
+*.zip
+data/
+
+# SQL Server veritabani ve yedek dosyalari
+*.mdf
+*.ldf
+*.ndf
+*.bak
+
+# Visual Studio / SSMS
+.vs/
+*.suo
+*.user
+*.ssmssqlproj
+
+# Isletim sistemi
+Thumbs.db
+desktop.ini
+.DS_Store
