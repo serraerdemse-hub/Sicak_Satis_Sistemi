@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block icerik %}
+<h1>Sipariş #{{ siparis.SiparisID }}</h1>
+<div class="kartlar">
+  <div class="kart"><span>Kaynak</span><strong>{{ 'Saha satışı' if siparis.SiparisKaynagi == 'Saha' else 'E-ticaret (Olist)' }}</strong></div>
+  <div class="kart"><span>Tarih</span><strong>{{ siparis.SiparisTarihi|tarih }}</strong></div>
+  <div class="kart"><span>Durum</span><strong>{{ SIPARIS_DURUMLARI.get(siparis.SiparisDurumu, siparis.SiparisDurumu) }}</strong></div>
+  <div class="kart"><span>Müşteri</span><strong><a href="{{ url_for('musteri_detay', musteri_id=siparis.MusteriID) }}">#{{ siparis.MusteriID }}</a></strong></div>
+</div>
+
+<table>
+  <thead><tr><th>Ürün</th><th>Kategori</th><th class="sag">Adet</th><th class="sag">Birim fiyat</th><th class="sag">Tutar</th><th class="sag">Kargo</th></tr></thead>
+  <tbody>
+    {% for k in kalemler %}
+    <tr>
+      <td>{{ k.UrunAdi or ('Ürün #' ~ k.UrunID) }}</td>
+      <td>{{ k.Kategori or '-' }}</td>
+      <td class="sag">{{ k.Miktar }}</td>
+      <td class="sag">{{ k.BirimFiyat|para }}</td>
+      <td class="sag">{{ k.SatirTutari|para }}</td>
+      <td class="sag">{{ k.KargoUcreti|para }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr><th colspan="4" class="sag">Sipariş toplamı</th><th class="sag" colspan="2">{{ siparis.SiparisToplami|para }}</th></tr>
+    {% if siparis.SiparisKaynagi == 'Saha' %}
+    <tr><th colspan="4" class="sag">Peşin tahsilat</th><th class="sag" colspan="2">{{ siparis.TahsilatToplami|para }}</th></tr>
+    <tr><th colspan="4" class="sag">Borca eklenen</th><th class="sag" colspan="2">{{ (siparis.SiparisToplami - siparis.TahsilatToplami)|para }}</th></tr>
+    {% else %}
+    <tr><th colspan="4" class="sag">Olist ödemeleri</th><th class="sag" colspan="2">{{ siparis.OdemeToplami|para }}</th></tr>
+    {% endif %}
+  </tfoot>
+</table>
+{% endblock %}

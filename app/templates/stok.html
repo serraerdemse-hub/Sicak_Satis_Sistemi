@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block icerik %}
+<h1>Araç stoğum {% if stok %}· {{ stok[0].Plaka }}{% endif %}</h1>
+{% if not stok %}<p class="bos">Aracınızda stok kaydı yok.</p>{% else %}
+<p class="soluk">{{ stok|length }} çeşit ürün · toplam {{ stok|sum(attribute='Miktar') }} adet</p>
+<table>
+  <thead><tr><th>Ürün</th><th class="sag">Liste fiyatı</th><th class="sag">Adet</th></tr></thead>
+  <tbody>
+    {% for s in stok %}
+    <tr class="{{ 'uyari' if s.Miktar < 10 }}">
+      <td>{{ s.UrunAdi }}</td>
+      <td class="sag">{{ s.ListeFiyati|para }}</td>
+      <td class="sag">{{ s.Miktar }}{% if s.Miktar < 10 %} <span class="etiket uyari">azaldı</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

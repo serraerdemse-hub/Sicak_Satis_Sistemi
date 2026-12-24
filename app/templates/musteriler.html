@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block icerik %}
+<div class="baslik-satiri">
+  <h1>Müşteriler</h1>
+  <form method="get" class="satir-form">
+    <input name="q" value="{{ arama }}" placeholder="Müşteri no, şehir veya posta kodu">
+    <button type="submit">Ara</button>
+  </form>
+</div>
+<p class="soluk kucuk">
+  {% if arama %}"{{ arama }}" için sonuçlar{% if kullanici.Rol != 'Yonetici' %} (yalnızca rotanızdaki müşteriler){% endif %}.
+  {% else %}{{ 'Rotalardaki' if kullanici.Rol == 'Yonetici' else 'Rotanızdaki' }} müşteriler. Tüm müşterilerde aramak için yukarıyı kullanın.{% endif %}
+</p>
+
+{% if not liste %}
+  <p class="bos">Kayıt bulunamadı.</p>
+{% else %}
+<table>
+  <thead><tr><th>No</th><th>Şehir</th><th>Eyalet</th><th>Posta kodu</th><th>Rota</th><th>Temsilci</th><th class="sag">Borç</th></tr></thead>
+  <tbody>
+    {% for m in liste %}
+    <tr>
+      <td><a href="{{ url_for('musteri_detay', musteri_id=m.MusteriID) }}">#{{ m.MusteriID }}</a></td>
+      <td>{{ m.Sehir }}</td>
+      <td>{{ m.Eyalet or '-' }}</td>
+      <td>{{ m.PostaKodu }}</td>
+      <td>{{ m.RotaAdi or '-' }}</td>
+      <td>{{ m.Temsilci or '-' }}</td>
+      <td class="sag {{ 'borclu' if m.Bakiye > 0 }}">{{ m.Bakiye|para }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<div class="sayfalama">
+  {% if sayfa > 1 %}<a href="{{ url_for('musteriler', q=arama, sayfa=sayfa-1) }}">← Önceki</a>{% endif %}
+  <span>Sayfa {{ sayfa }}</span>
+  {% if liste|length == 25 %}<a href="{{ url_for('musteriler', q=arama, sayfa=sayfa+1) }}">Sonraki →</a>{% endif %}
+</div>
+{% endblock %}

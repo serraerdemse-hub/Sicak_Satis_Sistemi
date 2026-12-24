@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block icerik %}
+<h1>Ziyaret · Müşteri #{{ musteri.MusteriID }}</h1>
+<p class="soluk">{{ musteri.Sehir }} · {{ musteri.PostaKodu }} · Güncel borç:
+  <strong class="{{ 'borclu' if musteri.Bakiye > 0 }}">{{ musteri.Bakiye|para }}</strong></p>
+
+<form method="post" id="satis-formu">
+  <input type="hidden" name="musteri" value="{{ musteri.MusteriID }}">
+  {% if durak_id %}<input type="hidden" name="durak" value="{{ durak_id }}">{% endif %}
+
+  <h2>Araçtaki ürünler</h2>
+  {% if not stok %}
+    <p class="bos">Araçta ürün yok. Yöneticinizden yükleme isteyin.</p>
+  {% else %}
+  <table>
+    <thead><tr><th>Ürün</th><th class="sag">Fiyat</th><th class="sag">Araçta</th><th class="sag">Adet</th><th class="sag">Tutar</th></tr></thead>
+    <tbody>
+      {% for s in stok %}
+      <tr class="{{ 'soluk' if s.Miktar == 0 }}">
+        <td>{{ s.UrunAdi }}</td>
+        <td class="sag">{{ s.ListeFiyati|para }}</td>
+        <td class="sag">{{ s.Miktar }}</td>
+        <td class="sag">
+          <input class="adet" type="number" name="adet_{{ s.UrunID }}" min="0" max="{{ s.Miktar }}"
+                 data-fiyat="{{ s.ListeFiyati }}" {{ 'disabled' if s.Miktar == 0 }}>
+        </td>
+        <td class="sag satir-tutar">-</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot><tr><th colspan="4" class="sag">Toplam</th><th class="sag" id="toplam">R$ 0,00</th></tr></tfoot>
+  </table>
+  {% endif %}
+
+  <div class="izgara">
+    <fieldset>
+      <legend>Peşin tahsilat</legend>
+      <label>Tutar <input name="tahsilat_tutari" id="tahsilat" inputmode="decimal" placeholder="0,00"></label>
+      <button type="button" class="ikincil kucuk" id="tamami">Tamamı</button>
+      <label>Tür
+        <select name="tahsilat_turu">
+          <option value="">-</option>
+          {% for k, v in TAHSILAT_TURLERI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+        </select>
+      </label>
+      <p class="soluk kucuk">Ödenmeyen kısım müşterinin borcuna eklenir.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Ziyaret sonucu</legend>
+      <label>Sonuç
+        <select name="sonuc" id="sonuc">
+          {% for k, v in ZIYARET_SONUCLARI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Not <textarea name="notlar" rows="2" maxlength="500"></textarea></label>
+    </fieldset>
+  </div>
+
+  <button type="submit">Kaydet</button>
+  <a class="dugme ikincil" href="{{ url_for('panel') }}">Vazgeç</a>
+</form>
+
+<script>
+  // Adet girildikce satir ve toplam tutari gunceller, sonucu "Satis yapildi" yapar.
+  const bicim = n => "R$ " + n.toLocaleString("tr-TR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  let toplam = 0;
+  function hesapla() {
+    toplam = 0;
+    document.querySelectorAll("input.adet").forEach(g => {
+      const tutar = (parseInt(g.value) || 0) * parseFloat(g.dataset.fiyat);
+      g.closest("tr").querySelector(".satir-tutar").textContent = tutar ? bicim(tutar) : "-";
+      toplam += tutar;
+    });
+    document.getElementById("toplam").textContent = bicim(toplam);
+    document.getElementById("sonuc").value = toplam > 0 ? "SatisYapildi" : "SatisYok";
+  }
+  document.querySelectorAll("input.adet").forEach(g => g.addEventListener("input", hesapla));
+  document.getElementById("tamami").addEventListener("click", () => {
+    document.getElementById("tahsilat").value = toplam.toFixed(2).replace(".", ",");
+  });
+</script>
+{% endblock %}

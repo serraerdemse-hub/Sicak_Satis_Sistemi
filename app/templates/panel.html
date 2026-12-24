@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block icerik %}
+<div class="baslik-satiri">
+  <h1>{{ 'Bugünkü rota' if bugun_mu else 'Rota · ' ~ (tarih|tarih(False)) }}</h1>
+  <form method="get" class="satir-form">
+    {% if temsilciler %}
+    <select name="temsilci" onchange="this.form.submit()">
+      {% for t in temsilciler %}
+      <option value="{{ t.SatisTemsilciID }}" {{ 'selected' if t.SatisTemsilciID == temsilci_id }}>{{ t.AdSoyad }} · {{ t.Bolge }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <input type="date" name="tarih" value="{{ tarih.isoformat() }}" onchange="this.form.submit()">
+  </form>
+</div>
+
+{% if ozet %}
+<div class="kartlar">
+  <div class="kart"><span>Ziyaret</span><strong>{{ ozet.Ziyaret }}</strong></div>
+  <div class="kart"><span>Satış</span><strong>{{ ozet.Satis }}</strong></div>
+  <div class="kart"><span>Ciro</span><strong>{{ ozet.Ciro|para }}</strong></div>
+  <div class="kart"><span>Tahsilat</span><strong>{{ ozet.Tahsilat|para }}</strong></div>
+  <div class="kart"><span>Açık talep</span><strong>{{ ozet.AcikTalep }}</strong></div>
+</div>
+<p class="soluk kucuk">Kartlar seçili günün tüm temsilcilerine aittir; aşağıdaki tablo seçili temsilcinin rotasıdır.</p>
+{% endif %}
+
+{% if not duraklar %}
+  <p class="bos">Bu gün için tanımlı rota yok (rotalar Pazartesi–Cuma günleri içindir).</p>
+{% else %}
+  <p class="soluk">{{ duraklar[0].RotaAdi }} · {{ ziyaret_edilen }} / {{ duraklar|length }} durak ziyaret edildi</p>
+  <div class="ilerleme"><div style="width: {{ (100 * ziyaret_edilen / duraklar|length)|round }}%"></div></div>
+  <table>
+    <thead>
+      <tr><th>#</th><th>Müşteri</th><th>Şehir</th><th>Posta kodu</th><th class="sag">Borç</th><th>Durum</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for d in duraklar %}
+      <tr>
+        <td>{{ d.SiraNo }}</td>
+        <td><a href="{{ url_for('musteri_detay', musteri_id=d.MusteriID) }}">Müşteri #{{ d.MusteriID }}</a></td>
+        <td>{{ d.Sehir }}</td>
+        <td>{{ d.PostaKodu }}</td>
+        <td class="sag {{ 'borclu' if d.Bakiye > 0 }}">{{ d.Bakiye|para }}</td>
+        <td>
+          {% if d.ZiyaretID %}
+            <span class="etiket {{ d.ZiyaretSonucu }}">{{ ZIYARET_SONUCLARI[d.ZiyaretSonucu] }}</span>
+            <span class="soluk kucuk">{{ d.ZiyaretTarihi.strftime('%H:%M') }}</span>
+          {% else %}
+            <span class="etiket bekliyor">Bekliyor</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if kullanici.Rol == 'SatisTemsilcisi' and bugun_mu and not d.ZiyaretID %}
+            <a class="dugme kucuk" href="{{ url_for('ziyaret', durak=d.RotaDurakID) }}">Ziyaret et</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+{% endblock %}

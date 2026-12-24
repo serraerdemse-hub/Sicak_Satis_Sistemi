@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block icerik %}
+<div class="baslik-satiri">
+  <h1>Gün sonu raporu</h1>
+  <form method="get" class="satir-form">
+    {% if temsilciler %}
+    <select name="temsilci" onchange="this.form.submit()">
+      {% for t in temsilciler %}
+      <option value="{{ t.SatisTemsilciID }}" {{ 'selected' if t.SatisTemsilciID == temsilci_id }}>{{ t.AdSoyad }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <input type="date" name="tarih" value="{{ tarih.isoformat() }}" onchange="this.form.submit()">
+  </form>
+</div>
+
+{% if rapor %}
+<div class="kartlar">
+  <div class="kart"><span>Ziyaret</span><strong>{{ rapor.ziyaret.ToplamZiyaret or 0 }}</strong></div>
+  <div class="kart"><span>Satışlı ziyaret</span><strong>{{ rapor.ziyaret.SatisYapilan or 0 }}</strong></div>
+  <div class="kart"><span>Satış tutarı</span><strong>{{ rapor.satis.SatisTutari|para }}</strong></div>
+  <div class="kart"><span>Satılan adet</span><strong>{{ rapor.satis.SatilanAdet or 0 }}</strong></div>
+</div>
+
+<div class="izgara">
+  <div>
+    <h2>Ziyaret sonuçları</h2>
+    <table>
+      <tbody>
+        <tr><td>Satış yapıldı</td><td class="sag">{{ rapor.ziyaret.SatisYapilan or 0 }}</td></tr>
+        <tr><td>Satış yok</td><td class="sag">{{ rapor.ziyaret.SatisYok or 0 }}</td></tr>
+        <tr><td>Yetkili yok</td><td class="sag">{{ rapor.ziyaret.MusteriYok or 0 }}</td></tr>
+        <tr><td>Kapalı</td><td class="sag">{{ rapor.ziyaret.Kapali or 0 }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h2>Tahsilat</h2>
+    {% if not rapor.tahsilat %}<p class="bos">Tahsilat yok.</p>{% else %}
+    <table>
+      <tbody>
+        {% for t in rapor.tahsilat %}
+        <tr><td>{{ TAHSILAT_TURLERI[t.TahsilatTuru] }} ({{ t.Adet }})</td><td class="sag">{{ t.Tutar|para }}</td></tr>
+        {% endfor %}
+        <tr><th>Toplam</th><th class="sag">{{ rapor.tahsilat|sum(attribute='Tutar')|para }}</th></tr>
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<h2>Araçta azalan ürünler (&lt;10)</h2>
+{% if not rapor.azalan_stok %}<p class="bos">Azalan ürün yok.</p>{% else %}
+<table>
+  <thead><tr><th>Ürün</th><th class="sag">Kalan</th></tr></thead>
+  <tbody>
+    {% for s in rapor.azalan_stok %}<tr><td>{{ s.UrunAdi }}</td><td class="sag">{{ s.Miktar }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endif %}
+
+{% if performans %}
+<h2>Temsilci performansı (tüm dönem)</h2>
+<table>
+  <thead>
+    <tr><th>Temsilci</th><th>Bölge</th><th class="sag">Ziyaret</th><th class="sag">Dönüşüm</th>
+        <th class="sag">Satış</th><th class="sag">Ciro</th><th class="sag">Ort. sepet</th><th class="sag">Tahsilat</th></tr>
+  </thead>
+  <tbody>
+    {% for p in performans %}
+    <tr>
+      <td>{{ p.AdSoyad }}</td><td>{{ p.Bolge }}</td>
+      <td class="sag">{{ p.ZiyaretSayisi }}</td>
+      <td class="sag">%{{ p.DonusumOrani or 0 }}</td>
+      <td class="sag">{{ p.SatisSayisi }}</td>
+      <td class="sag">{{ p.SatisTutari|para }}</td>
+      <td class="sag">{{ p.OrtalamaSepet|para }}</td>
+      <td class="sag">{{ p.TahsilatTutari|para }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

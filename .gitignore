@@ -19,3 +19,13 @@ data/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Gizli ayarlar (ornek: app/.env.example)
+.env

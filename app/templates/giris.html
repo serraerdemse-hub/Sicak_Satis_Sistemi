@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block baslik %}Giriş · Sıcak Satış Sistemi{% endblock %}
+{% block icerik %}
+<section class="giris-kutu">
+  <h1>Sıcak Satış Sistemi</h1>
+  <p class="soluk">Saha satış ekibi için rota, satış, stok ve tahsilat takibi</p>
+  <form method="post">
+    <label>Kullanıcı adı
+      <input name="kullanici_adi" autocomplete="username" required autofocus>
+    </label>
+    <label>Şifre
+      <input name="sifre" type="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit">Giriş yap</button>
+  </form>
+  <p class="soluk kucuk">Demo: <code>temsilci1</code> veya <code>yonetici</code>, şifre <code>Demo123!</code></p>
+</section>
+{% endblock %}
