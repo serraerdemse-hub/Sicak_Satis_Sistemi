@@ -1,0 +1,10 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}Kullanıcılar{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Kullanıcılar</h1><p>{{ liste|selectattr('AktifMi')|list|length }} aktif kullanıcı</p></div><a class="dugme" href="{{ url_for('yonetim.kullanici_yeni') }}">{{ ikon('arti') }} Yeni kullanıcı</a></div>
+<section class="kutu tabloluk"><div class="tablo"><table><thead><tr><th>Ad soyad</th><th>Rol</th><th>Araç</th><th>İletişim</th><th>Son giriş</th><th>Durum</th><th></th></tr></thead><tbody>
+{% for k in liste %}<tr><td>{{ p.kisi(k.AdSoyad, url_for('yonetim.kullanici_detay', kullanici_id=k.KullaniciID), k.KullaniciAdi) }}</td><td>{{ ROLLER[k.Rol] }}{% if k.Bolge %}<small>{{ k.Bolge }}</small>{% endif %}</td>
+  <td>{% if k.Plaka %}<a href="{{ url_for('yonetim.arac_detay', arac_id=k.AracID) }}"><span class="plaka">{{ k.Plaka }}</span></a><small>{{ k.Marka or '' }} {{ k.Model or '' }}</small>{% elif k.Rol == 'SatisTemsilcisi' %}<span class="etiket uyari">Araç yok</span>{% else %}-{% endif %}</td>
+  <td>{{ k.Telefon or '-' }}{% if k.Eposta %}<small>{{ k.Eposta }}</small>{% endif %}</td><td>{{ k.SonGirisTarihi|tarih if k.SonGirisTarihi else 'Kayıt yok' }}</td><td><span class="etiket {{ 'aktif' if k.AktifMi else 'pasif' }}">{{ 'Aktif' if k.AktifMi else 'Pasif' }}</span></td><td class="sag"><a class="dugme ikincil ufak" href="{{ url_for('yonetim.kullanici_duzenle', kullanici_id=k.KullaniciID) }}">Düzenle</a></td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

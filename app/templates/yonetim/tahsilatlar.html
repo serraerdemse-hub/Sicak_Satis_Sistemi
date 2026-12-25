@@ -1,0 +1,9 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}Tahsilatlar{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Tahsilatlar</h1><p>{% if liste %}{{ liste[0].Toplam|sayi }} tahsilat, toplam {{ liste[0].ToplamTutar|para }}{% else %}{{ bas|tarih }} – {{ son|tarih }}{% endif %}</p></div>{{ p.csv_baglantisi() }}</div>
+<form class="suzgec"><label>Başlangıç<input type="date" name="bas" value="{{ bas.isoformat() }}" data-otomatik></label><label>Bitiş<input type="date" name="son" value="{{ son.isoformat() }}" data-otomatik></label>{{ p.temsilci_secimi(temsilciler, temsilci_id) }}<label>Tür<select name="tur" data-otomatik><option value="">Tümü</option>{% for k, v in TAHSILAT_TURLERI.items() %}<option value="{{ k }}" {{ 'selected' if tur == k }}>{{ v }}</option>{% endfor %}</select></label></form>
+<section class="kutu tabloluk">{% if not liste %}{{ p.bos('Bu ölçütlere uyan tahsilat yok.', 'para') }}{% else %}<div class="tablo"><table><thead><tr><th>Müşteri</th><th>Temsilci</th><th>Tarih</th><th>Tür</th><th>Sipariş</th><th>Açıklama</th><th class="sag">Tutar</th></tr></thead><tbody>
+{% for t in liste %}<tr><td><a class="kalin" href="{{ url_for('musteri_detay', musteri_id=t.MusteriID) }}">{{ p.musteri_adi(t) }}</a></td><td>{{ t.Temsilci or 'Yönetim' }}</td><td>{{ t.TahsilatTarihi|tarih }}</td><td>{{ TAHSILAT_TURLERI[t.TahsilatTuru] }}</td><td>{% if t.SiparisID %}<a href="{{ url_for('siparis_detay', siparis_id=t.SiparisID) }}">#{{ t.SiparisID }}</a>{% else %}-{% endif %}</td><td class="kucuk">{{ t.Aciklama or '' }}</td><td class="sag kalin">{{ t.Tutar|para }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}</section>{{ p.sayfalama(sayfa, liste[0].Toplam if liste else 0, SAYFA_BOYU) }}
+{% endblock %}

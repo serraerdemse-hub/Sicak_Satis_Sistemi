@@ -1,0 +1,13 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}Ürün resmi{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Ürün resmi</h1><p><a href="{{ url_for('yonetim.urun_detay', urun_id=urun.UrunID) }}">{{ urun.UrunAdi|urun_adi(urun.UrunID) }}</a></p></div></div>
+<div class="izgara iki">
+<section class="kutu"><header><h2>Bilgisayardan yükle</h2>{{ ikon('yukle', 26) }}</header><form method="post" enctype="multipart/form-data" class="form">{{ csrf() }}<input type="hidden" name="islem" value="yukle"><label>Resim dosyası<input type="file" name="dosya" accept="image/jpeg,image/png,image/webp,image/gif" required></label><button>Yükle</button><span class="soluk kucuk">JPG, PNG, WEBP veya GIF. En fazla 5 MB.</span></form></section>
+<section class="kutu"><header><h2>Resim adresi yapıştır</h2>{{ ikon('dunya', 26) }}</header><form method="post" class="form">{{ csrf() }}<input type="hidden" name="islem" value="adres"><label>Resmin internet adresi<input type="url" name="adres" placeholder="https://…" maxlength="2000" required></label><button>Adresten getir</button><span class="soluk kucuk">Kullanım hakkına sahip olduğunuz resimleri seçin.</span></form></section></div>
+<section class="kutu bosluk"><header><div><h2>İnternette ara</h2><span class="soluk">Wikimedia Commons üzerinden serbest lisanslı fotoğraflar. İngilizce kelimeler daha çok sonuç verir.</span></div></header>
+<form class="suzgec"><label class="genis">Aranacak kelime<input type="search" name="q" value="{{ arama or oneri }}" required></label><button>{{ ikon('ara') }} Resim ara</button></form>
+{% if sonuclar %}<form method="post" class="sonuclar">{{ csrf() }}<input type="hidden" name="islem" value="internet">{% for s in sonuclar %}<button name="resim_id" value="{{ s.id }}" title="{{ s.kaynak }}"><img class="urun-gorsel" src="{{ s.kucuk }}" alt="" loading="lazy" referrerpolicy="no-referrer"><span>{{ s.baslik }}</span></button>{% endfor %}</form>
+<nav class="sayfalama">{% if sayfa > 1 %}<a class="dugme ikincil ufak" href="?{{ {'q': arama, 'sayfa': sayfa - 1}|urlencode }}">Önceki</a>{% endif %}{% if sayfa < 10 %}<a class="dugme ikincil ufak" href="?{{ {'q': arama, 'sayfa': sayfa + 1}|urlencode }}">Daha fazla resim</a>{% endif %}</nav>
+{% elif arama %}{{ p.bos('Sonuç bulunamadı. Başka bir kelime deneyin.', 'resim') }}{% endif %}</section>
+{% endblock %}

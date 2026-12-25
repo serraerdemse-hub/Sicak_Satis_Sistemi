@@ -1,0 +1,7 @@
+{% extends "saha/taban.html" %}
+{% block baslik %}Gün sonu{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Gün sonu raporu</h1><p>{{ kullanici.AdSoyad }} · {{ tarih|tarih }}</p></div>
+  <form class="satir yazdirma"><label class="gizli" for="tarih">Tarih</label><input id="tarih" type="date" name="tarih" value="{{ tarih.isoformat() }}" data-otomatik style="width:auto"><button type="button" class="ikincil" data-yazdir>{{ ikon('yazdir') }} Yazdır</button></form></div>
+{{ p.gun_raporu(rapor) }}
+{% endblock %}

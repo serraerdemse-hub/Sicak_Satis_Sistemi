@@ -1,0 +1,22 @@
+{% extends "saha/taban.html" %}
+{% block baslik %}Rota · Sıcak Satış{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>{{ 'Bugünkü rota' if bugun_mu else 'Rota' }}</h1><p>{{ duraklar[0].RotaAdi if duraklar else tarih|tarih }}</p></div>
+  <form class="satir"><label class="gizli" for="tarih">Tarih</label><input id="tarih" type="date" name="tarih" value="{{ tarih.isoformat() }}" data-otomatik style="width:auto"></form></div>
+{% if not duraklar %}<section class="kutu">{{ p.bos('Bu gün için tanımlı rota yok. Rotalar Pazartesi–Cuma günleri içindir.', 'takvim') }}</section>{% else %}
+<section class="kutu" style="margin-bottom:16px"><div class="satir ayrik" style="margin-bottom:8px"><span class="kalin">{{ ziyaret_edilen }} / {{ duraklar|length }} durak tamamlandı</span></div>
+  <div class="olcek"><div style="width:{{ (100 * ziyaret_edilen / duraklar|length)|round }}%"></div></div></section>
+<section class="kutu tabloluk">
+  {% for d in duraklar %}
+  <div class="durak {{ 'tamam' if d.ZiyaretID }}">
+    <span class="no">{% if d.ZiyaretID %}{{ ikon('tik') }}<span class="gizli">Tamamlandı</span>{% else %}{{ d.SiraNo }}{% endif %}</span>
+    <div><a class="ad" href="{{ url_for('musteri_detay', musteri_id=d.MusteriID) }}">{{ p.musteri_adi(d) }}</a>
+      <div class="soluk">{{ d.Sehir|title }} · {{ d.PostaKodu }}{% if d.Telefon %} · <a href="tel:{{ d.Telefon|replace(' ', '') }}">{{ d.Telefon }}</a>{% endif %}</div>
+      {% if d.Bakiye > 0 %}<div class="borclu">Borç: {{ d.Bakiye|para }}</div>{% endif %}</div>
+    <div>{% if d.ZiyaretID %}{{ p.ziyaret_etiketi(d.ZiyaretSonucu) }} <span class="soluk">{{ d.ZiyaretTarihi.strftime('%H:%M') }}</span>
+      {% elif bugun_mu %}<a class="dugme" href="{{ url_for('ziyaret', durak=d.RotaDurakID) }}">Ziyaret et</a>
+      {% else %}<span class="etiket">Ziyaret yok</span>{% endif %}</div>
+  </div>
+  {% endfor %}
+</section>{% endif %}
+{% endblock %}

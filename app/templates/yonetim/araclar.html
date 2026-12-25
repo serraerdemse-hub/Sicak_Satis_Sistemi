@@ -1,0 +1,9 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}Araçlar{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Araçlar</h1><p>{{ liste|selectattr('AktifMi')|list|length }} araç kullanımda</p></div></div>
+<section class="kutu tabloluk"><div class="tablo"><table><thead><tr><th>Plaka</th><th>Araç</th><th>Kullanan</th><th>Depo</th><th class="sag">Stok</th><th class="sag">Stok değeri</th><th>Durum</th></tr></thead><tbody>
+{% for a in liste %}<tr><td><a href="{{ url_for('yonetim.arac_detay', arac_id=a.AracID) }}"><span class="plaka">{{ a.Plaka }}</span></a></td><td>{{ a.Marka or '' }} {{ a.Model or '-' }}{% if a.ModelYili %}<small>{{ a.ModelYili }}</small>{% endif %}</td><td>{% if a.Temsilci %}{{ p.kisi(a.Temsilci, url_for('yonetim.kullanici_detay', kullanici_id=a.KullaniciID), a.Telefon) }}{% else %}<span class="soluk">Atanmamış</span>{% endif %}</td><td>{{ a.DepoAdi }}</td><td class="sag">{{ a.ToplamAdet|sayi }} adet{% if a.AzalanUrun %}<small>{{ a.AzalanUrun }} ürün azaldı</small>{% endif %}</td><td class="sag">{{ a.StokDegeri|para }}</td><td><span class="etiket {{ 'aktif' if a.AktifMi else 'pasif' }}">{{ 'Kullanımda' if a.AktifMi else 'Kullanım dışı' }}</span></td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="kutu bosluk" style="max-width:860px"><header><h2>Yeni araç ekle</h2></header><form method="post" class="form iki-sutun">{{ csrf() }}<label>Plaka<input name="plaka" maxlength="15" placeholder="34 ABC 123" required></label><label>Bağlı depo<select name="depo" required>{% for d in depolar %}<option value="{{ d.DepoID }}">{{ d.DepoAdi }}</option>{% endfor %}</select></label><label>Marka<input name="marka" maxlength="50"></label><label>Model<input name="model" maxlength="50"></label><label>Model yılı<input name="yil" type="number" min="1980" max="2100"></label><div class="tam"><button>{{ ikon('arti') }} Araç ekle</button></div></form></section>
+{% endblock %}

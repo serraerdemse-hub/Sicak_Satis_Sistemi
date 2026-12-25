@@ -1,0 +1,9 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}Müşteri talepleri{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Müşteri talepleri</h1><p>İstek, şikâyet ve öneriler</p></div><form class="satir" style="flex-wrap:nowrap">{% if durum %}<input type="hidden" name="durum" value="{{ durum }}">{% endif %}<input type="search" name="q" value="{{ arama }}" placeholder="Müşteri adı veya açıklama" aria-label="Taleplerde ara"><button>{{ ikon('ara') }} Ara</button></form></div>
+<nav class="sekmeler" aria-label="Durum"><a href="{{ url_for('yonetim.talepler', q=arama or None) }}" class="{{ 'aktif' if not durum }}">Tümü ({{ sayilar.values()|sum }})</a>{% for k, v in TALEP_DURUMLARI.items() %}<a href="{{ url_for('yonetim.talepler', durum=k, q=arama or None) }}" class="{{ 'aktif' if durum == k }}">{{ v }} ({{ sayilar.get(k, 0) }})</a>{% endfor %}</nav>
+<section class="kutu tabloluk">{% if not liste %}{{ p.bos('Talep yok.', 'mesaj') }}{% else %}<div class="tablo"><table><thead><tr><th>Müşteri</th><th>Talep</th><th>Temsilci</th><th>Tarih</th><th>Durum</th><th></th></tr></thead><tbody>
+{% for t in liste %}<tr><td>{{ p.kisi(p.musteri_adi(t), url_for('musteri_detay', musteri_id=t.MusteriID), t.MusteriTelefon or (t.Sehir or '')|title) }}</td><td style="min-width:240px"><span class="kalin">{{ TALEP_TURLERI[t.TalepTuru] }}</span><small>{{ t.Aciklama|truncate(110) }}</small></td><td>{{ t.Temsilci or 'Yönetim' }}{% if t.Plaka %}<small>{{ t.Plaka }}</small>{% endif %}</td><td>{{ t.OlusturmaTarihi|tarih(False) }}</td><td>{{ p.talep_etiketi(t.Durum) }}</td><td class="sag"><a class="dugme ikincil ufak" href="{{ url_for('talep_detay', talep_id=t.TalepID) }}">İncele</a></td></tr>{% endfor %}
+</tbody></table></div>{% endif %}</section>
+{% endblock %}

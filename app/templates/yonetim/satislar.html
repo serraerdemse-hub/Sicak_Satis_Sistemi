@@ -1,0 +1,12 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}Satışlar{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Saha satışları</h1><p>{{ bas|tarih }} – {{ son|tarih }}</p></div>{{ p.csv_baglantisi() }}</div>
+<form class="suzgec"><label>Başlangıç<input type="date" name="bas" value="{{ bas.isoformat() }}" data-otomatik></label><label>Bitiş<input type="date" name="son" value="{{ son.isoformat() }}" data-otomatik></label>{{ p.temsilci_secimi(temsilciler, temsilci_id) }}<label class="genis">Ara<input type="search" name="q" value="{{ arama }}" placeholder="Müşteri adı veya sipariş no"></label><button>{{ ikon('ara') }} Ara</button></form>
+{% if not liste %}<section class="kutu">{{ p.bos('Bu ölçütlere uyan satış yok.', 'sepet') }}</section>{% else %}
+<div class="gostergeler"><div class="gosterge"><span>Satış sayısı</span><strong>{{ liste[0].Toplam|sayi }}</strong></div><div class="gosterge"><span>Toplam tutar</span><strong>{{ liste[0].ToplamTutar|para }}</strong></div><div class="gosterge"><span>Peşin tahsilat</span><strong>{{ liste[0].ToplamTahsilat|para }}</strong></div></div>
+<section class="kutu tabloluk"><div class="tablo"><table><thead><tr><th>Sipariş</th><th>Müşteri</th><th>Temsilci</th><th>Tarih</th><th class="sag">Adet</th><th class="sag">Tutar</th><th class="sag">Peşin</th><th class="sag">Kalan</th></tr></thead><tbody>
+{% for s in liste %}<tr><td><a href="{{ url_for('siparis_detay', siparis_id=s.SiparisID) }}">#{{ s.SiparisID }}</a></td><td><a class="kalin" href="{{ url_for('musteri_detay', musteri_id=s.MusteriID) }}">{{ p.musteri_adi(s) }}</a></td><td>{{ s.Temsilci }}</td><td>{{ s.SiparisTarihi|tarih }}</td><td class="sag">{{ s.UrunAdedi }}</td><td class="sag kalin">{{ s.SiparisToplami|para }}</td><td class="sag">{{ s.TahsilatToplami|para }}</td><td class="sag {{ 'borclu' if s.Kalan > 0 }}">{{ s.Kalan|para }}</td></tr>{% endfor %}
+</tbody></table></div></section>{{ p.sayfalama(sayfa, liste[0].Toplam, SAYFA_BOYU) }}
+<p class="soluk kucuk">Kalan, satış anında ödenmeyen kısımdır. Sonradan yapılan tahsilatlar müşterinin güncel borcundan düşülür.</p>{% endif %}
+{% endblock %}

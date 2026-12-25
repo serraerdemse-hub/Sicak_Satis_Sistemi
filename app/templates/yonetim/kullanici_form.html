@@ -1,0 +1,26 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}{{ 'Kullanıcıyı düzenle' if kisi else 'Yeni kullanıcı' }}{% endblock %}
+{% block icerik %}
+{% macro deger(ad, sutun) %}{{ form.get(ad) if ad in form else ((kisi[sutun] if kisi else '') or '') }}{% endmacro %}
+{% set rol = kisi.Rol if kisi else form.get('rol', 'SatisTemsilcisi') %}
+{% set arac_id = kisi.AracID if kisi else form.get('arac')|int %}
+<div class="baslik"><div><h1>{{ kisi.AdSoyad if kisi else 'Yeni kullanıcı' }}</h1><p>{% if kisi %}{{ kisi.KullaniciAdi }} · {{ ROLLER[kisi.Rol] }}{% else %}Temsilci saha ekranını, yönetici bu paneli kullanır.{% endif %}</p></div></div>
+<div class="izgara genis-dar"><section class="kutu"><form method="post" class="form iki-sutun" id="personel">{{ csrf() }}
+  {% if not kisi %}<label>Rol<select name="rol" id="rol">{% for k, v in ROLLER.items() %}<option value="{{ k }}" {{ 'selected' if rol == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Kullanıcı adı<input name="kullanici_adi" value="{{ form.get('kullanici_adi', '') }}" maxlength="50" autocomplete="off" autocapitalize="none" required></label>{% endif %}
+  <label>Ad soyad<input name="ad_soyad" value="{{ deger('ad_soyad', 'AdSoyad') }}" maxlength="100" required></label>
+  <label>E-posta <small>(isteğe bağlı)</small><input type="email" name="eposta" value="{{ deger('eposta', 'Eposta') }}" maxlength="120"></label>
+  {% if not kisi %}<label>Şifre <small>(en az 6 karakter)</small><input type="password" name="sifre" minlength="6" maxlength="100" autocomplete="new-password" required></label>{% endif %}
+  {% if not kisi or rol == 'SatisTemsilcisi' %}<div class="form iki-sutun tam" id="temsilci-alanlari">
+    <label>Telefon<input type="tel" name="telefon" value="{{ deger('telefon', 'Telefon') }}" maxlength="20"></label><label>Bölge<input name="bolge" value="{{ deger('bolge', 'Bolge') }}" maxlength="100"></label>
+    <label>Aylık satış hedefi (R$)<input name="hedef" inputmode="decimal" placeholder="Örnek: 45.000" value="{{ form.get('hedef') if 'hedef' in form else ((kisi.AylikHedef|para)[3:] if kisi and kisi.AylikHedef else '') }}"></label>
+    <label>Kullandığı araç<select name="arac"><option value="">Araç atanmasın</option>{% for a in araclar %}<option value="{{ a.AracID }}" {{ 'selected' if a.AracID == arac_id }}>{{ a.Plaka }} · {{ a.Marka or '' }} {{ a.Model or '' }}{{ ' (şu an: ' ~ a.Temsilci ~ ')' if a.Temsilci and a.AracID != arac_id }}</option>{% endfor %}</select><small>Başkasındaki bir araç seçilirse o kişiden alınır.</small></label></div>{% endif %}
+  {% if kisi %}<label class="secim tam"><input type="checkbox" name="aktif" {{ 'checked' if kisi.AktifMi }}> Aktif <small>(pasif kullanıcı giriş yapamaz, aracı boşa çıkar)</small></label>{% endif %}
+  <div class="satir tam"><button>Kaydet</button><a class="dugme ikincil" href="{{ url_for('yonetim.kullanici_detay', kullanici_id=kisi.KullaniciID) if kisi else url_for('yonetim.kullanicilar') }}">Vazgeç</a></div></form></section>
+{% if kisi %}<section class="kutu"><header><h2>Şifreyi değiştir</h2></header><form method="post" action="{{ url_for('yonetim.kullanici_sifre', kullanici_id=kisi.KullaniciID) }}" class="form">{{ csrf() }}<label>Yeni şifre<input type="password" name="sifre" minlength="6" maxlength="100" autocomplete="new-password" required></label><label>Yeni şifre (tekrar)<input type="password" name="sifre_tekrar" minlength="6" maxlength="100" autocomplete="new-password" required></label><button class="ikincil">Şifreyi değiştir</button><span class="soluk kucuk">Şifreler geri okunamayacak biçimde saklanır, bu yüzden mevcut şifre gösterilemez.</span></form></section>{% endif %}</div>
+{% endblock %}
+{% block betik %}<script>
+  const rol = document.getElementById("rol"), alan = document.getElementById("temsilci-alanlari");
+  const uygula = () => { alan.style.display = rol.value === "SatisTemsilcisi" ? "" : "none"; };
+  if (rol && alan) { rol.addEventListener("change", uygula); uygula(); }
+</script>{% endblock %}

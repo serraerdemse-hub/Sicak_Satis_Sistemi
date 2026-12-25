@@ -27,17 +27,31 @@ Bunlara ek olarak:
 
 ## 2. Uygulama testleri — `app/tests/test_uygulama.py`
 
-Veritabanı gerektirmez: veri katmanı sahte verilerle değiştirilir. Çalıştırmak için:
+Veritabanı ve internet gerektirmez: veri katmanı sahte verilerle değiştirilir. Çalıştırmak için:
 
 ```
 cd app
+pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-44 test şunları kontrol eder:
+95 test şunları kontrol eder:
 
-- **Giriş ve yetki:** giriş yapmadan sayfalara erişilemez, yanlış şifre reddedilir, temsilci yönetici işlemi yapamaz (403), yönetici ziyaret kaydedemez, giriş sonrası dış adrese yönlendirme yapılmaz.
-- **Sayfalar:** 10 sayfa her iki rolle hatasız açılır.
-- **Satış formu:** girilen adetler doğru kalem listesine dönüşür, araçta olmayan ürün satılamaz, ürün girilmeden "Satış yapıldı" seçilemez, peşin tahsilatta tür zorunludur, satışsız ziyarette tahsilat gönderilmez.
-- **Hata gösterimi:** veritabanından gelen "Yetersiz stok" ve "borçtan fazla tahsilat" mesajları kullanıcıya gösterilir.
-- **Biçimlendirme:** para biçimi (`R$ 1.234,50`) ve SQL Server hata mesajının ayıklanması.
+- **Giriş ve yetki:** giriş yapmadan sayfalara erişilemez, 5 hatalı denemeden sonra giriş bekletilir, temsilci yönetim panelinin hiçbir adresini açamaz (403), pasif yapılan kullanıcının oturumu kapanır, dış adrese yönlendirme yapılmaz, örnek gizli anahtar kullanılmaz.
+- **Kayıt yetkisi:** temsilci, adresteki numarayı değiştirerek başka temsilcinin müşterisini, siparişini veya talebini açamaz; ona tahsilat, talep veya ziyaret kaydedemez.
+- **CSRF:** belirteci olmayan form reddedilir.
+- **Sayfalar:** temsilci ve yönetim sayfaları hatasız açılır, müşteriler adıyla görünür, kullanıcı kartında araç ve plaka yer alır.
+- **Satış formu:** çelişkili ziyaret (ürün girilmiş ama "Kapalı" seçilmiş), geçersiz adet, satışa kapalı veya araçta olmayan ürün ve ikinci kez ziyaret reddedilir; hatada girilenler kaybolmaz.
+- **Tutarlar:** `1.234` = 1234, `1.234,50` = 1234,50; `nan`, `inf`, `1e5` ve eksi tutar reddedilir.
+- **Yönetim kayıtları:** kullanıcı, araç, müşteri, ürün, şifre ve stok formları.
+- **Resimler:** yükleme, resim olmayan dosyanın reddi, internette arama, istek sınırında bekleme, yerel ağ adreslerinin engellenmesi.
+
+## 3. Uygulama ve veritabanı birlikte — `app/tests/test_veritabani.py`
+
+8 test, kayıt yapan işlemleri gerçek SQL Server üzerinde çalıştırır ve sonunda **hepsini geri alır**. Yalnızca istenince çalışır (PowerShell):
+
+```
+$env:SICAKSATIS_DB_TESTI = "1"; python -m pytest -q tests/test_veritabani.py
+```
+
+Personel ekleme ve araç atama, şifre değiştirme, araç kaydı, araca yükleme ve geri alma, satışın stok ve borca etkisi, talep yanıtı ve satış toplamlarının tutarlılığı denenir.

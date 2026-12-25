@@ -1,0 +1,42 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}Kontrol paneli{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Kontrol paneli</h1><p>{{ bugun|tarih }} itibarıyla saha durumu</p></div><a class="dugme ikincil" href="{{ url_for('yonetim.rotalar') }}">{{ ikon('rota') }} Bugünkü rotalar</a></div>
+<div class="gostergeler">
+  <div class="gosterge"><span>{{ ikon('sepet') }} Bugünkü ciro</span><strong>{{ ozet.Ciro|para }}</strong><small>{{ ozet.Satis }} satış</small></div>
+  <div class="gosterge"><span>{{ ikon('para') }} Bugünkü tahsilat</span><strong>{{ ozet.Tahsilat|para }}</strong></div>
+  <div class="gosterge"><span>{{ ikon('rota') }} Bugünkü ziyaret</span><strong>{{ ozet.Ziyaret }}</strong><small>{{ temsilciler|sum(attribute='PlanlananDurak') }} durak planlandı</small></div>
+  <div class="gosterge"><span>{{ ikon('mesaj') }} Bekleyen talep</span><strong>{{ ozet.AcikTalep }}</strong><small><a href="{{ url_for('yonetim.talepler', durum='Acik') }}">Talepleri aç</a></small></div>
+</div>
+
+<div class="izgara genis-dar">
+  <section class="kutu"><header><div><h2>Günlük saha cirosu</h2><span class="soluk">Son 30 gün, toplam {{ toplam_ciro|para }}</span></div></header>
+    <div class="sutunlar"><div class="eksen" aria-hidden="true">{% for i in isaretler %}<span style="bottom:{{ 100 * i / eksen_ust }}%">{{ i|sayi }}</span>{% endfor %}</div>
+      <div class="alan">{% for i in isaretler %}{% if i %}<div class="cizgi" style="bottom:{{ 100 * i / eksen_ust }}%"></div>{% endif %}{% endfor %}
+        {% for g in gunler %}<div class="gun" tabindex="0" role="img" aria-label="{{ g.tarih|tarih }}: {{ g.ciro|para }}" data-deger="{{ g.ciro|para }}" data-ad="{{ g.tarih|tarih }}"><div style="height:{{ (100 * (g.ciro|float) / eksen_ust)|round(2) }}%"></div></div>{% endfor %}</div></div>
+    <div class="gun-adlari" aria-hidden="true"><span>{{ gunler[0].tarih.strftime('%d.%m') }}</span><span>{{ gunler[15].tarih.strftime('%d.%m') }}</span><span>{{ gunler[-1].tarih.strftime('%d.%m') }}</span></div>
+    <details class="tablo-gorunumu"><summary>Tablo olarak göster</summary><div class="tablo"><table><thead><tr><th>Gün</th><th class="sag">Ciro</th></tr></thead><tbody>{% for g in gunler|reverse if g.ciro %}<tr><td>{{ g.tarih|tarih }}</td><td class="sag">{{ g.ciro|para }}</td></tr>{% endfor %}</tbody></table></div></details>
+  </section>
+  <section class="kutu"><header><div><h2>Ziyaret sonuçları</h2><span class="soluk">Son 30 gün, {{ dagilim_toplam|sayi }} ziyaret</span></div></header>
+    {% if not dagilim_toplam %}{{ p.bos('Ziyaret yok.', 'rota') }}{% else %}
+    <div class="bolumlu">{% for d in dagilim if d.adet %}{% set oran = (100 * d.adet / dagilim_toplam)|round|int %}{% set sira = dagilim.index(d) + 1 %}
+      <div class="renk-{{ sira }}" style="flex:{{ d.adet }}" tabindex="0" role="img" aria-label="{{ d.ad }}: {{ d.adet }} ziyaret, yüzde {{ oran }}" data-deger="{{ d.adet|sayi }} ziyaret (%{{ oran }})" data-ad="{{ d.ad }}">{{ '%' ~ oran if oran >= 13 }}</div>{% endfor %}</div>
+    <ul class="lejant" style="grid-template-columns:1fr">{% for d in dagilim %}<li class="satir ayrik"><span><i class="renk-{{ loop.index }}"></i>{{ d.ad }}</span><span class="soluk">{{ d.adet|sayi }}</span></li>{% endfor %}</ul>{% endif %}
+  </section>
+</div>
+
+<section class="kutu tabloluk bosluk"><header><h2>Temsilciler</h2><a href="{{ url_for('yonetim.kullanicilar') }}">Tüm kullanıcılar</a></header>
+  <div class="tablo"><table><thead><tr><th>Temsilci</th><th>Araç</th><th>Bugünkü rota</th><th class="sag">Bugün satış</th><th class="sag">Bugün tahsilat</th><th style="min-width:220px">Aylık hedef</th></tr></thead><tbody>
+  {% for t in temsilciler %}<tr><td>{{ p.kisi(t.AdSoyad, url_for('yonetim.kullanici_detay', kullanici_id=t.KullaniciID), t.Bolge) }}</td><td>{% if t.Plaka %}<span class="plaka">{{ t.Plaka }}</span>{% else %}<span class="etiket uyari">Araç yok</span>{% endif %}</td>
+    <td><a href="{{ url_for('yonetim.rotalar', temsilci=t.SatisTemsilciID) }}">{{ t.ZiyaretEdilen }} / {{ t.PlanlananDurak }} durak</a></td><td class="sag">{{ t.GunSatis|para }}</td><td class="sag">{{ t.GunTahsilat|para }}</td><td>{% if t.AylikHedef %}{{ p.hedef_olcegi(t.AySatis, t.AylikHedef) }}{% else %}{{ t.AySatis|para }}{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div></section>
+
+<div class="izgara iki bosluk">
+  <section class="kutu tabloluk"><header><h2>En çok ciro yapan ürünler</h2><span class="soluk">Son 30 gün</span></header>
+    {% if not urunler %}{{ p.bos('Satış yok.') }}{% else %}<div class="tablo"><table><tbody>{% for u in urunler %}<tr><td><div class="kisi">{{ p.urun_gorseli(u, True) }}<div><a href="{{ url_for('yonetim.urun_detay', urun_id=u.UrunID) }}">{{ u.UrunAdi|urun_adi(u.UrunID) }}</a><small>{{ u.SatilanAdet|sayi }} adet</small></div></div></td><td class="sag kalin">{{ u.Ciro|para }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</section>
+  <section class="kutu tabloluk"><header><h2>Yeni talepler</h2><a href="{{ url_for('yonetim.talepler') }}">Tümü</a></header>
+    {% if not talepler %}{{ p.bos('Bekleyen talep yok.', 'tik') }}{% else %}<div class="tablo"><table><tbody>{% for t in talepler %}<tr><td><a class="kalin" href="{{ url_for('talep_detay', talep_id=t.TalepID) }}">{{ p.musteri_adi(t) }}</a><small>{{ TALEP_TURLERI[t.TalepTuru] }}: {{ t.Aciklama|truncate(70) }}</small></td><td class="sag soluk">{{ t.OlusturmaTarihi|tarih(False) }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</section>
+</div>
+<section class="kutu tabloluk bosluk"><header><h2>Araçlar</h2><a href="{{ url_for('yonetim.araclar') }}">Araç yönetimi</a></header><div class="tablo"><table><thead><tr><th>Plaka</th><th>Araç</th><th>Kullanan</th><th class="sag">Toplam stok</th><th class="sag">Azalan ürün</th></tr></thead><tbody>
+  {% for a in araclar %}<tr><td><a href="{{ url_for('yonetim.arac_detay', arac_id=a.AracID) }}"><span class="plaka">{{ a.Plaka }}</span></a></td><td>{{ a.Marka or '' }} {{ a.Model or '-' }}</td><td>{{ a.Temsilci or 'Atanmamış' }}</td><td class="sag">{{ a.ToplamAdet|sayi }} adet</td><td class="sag">{% if a.AzalanUrun %}<span class="etiket uyari">{{ a.AzalanUrun }} ürün</span>{% else %}-{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

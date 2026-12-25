@@ -1,0 +1,11 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}Müşteriyi düzenle{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Müşteriyi düzenle</h1><p>{{ p.musteri_adi(musteri) }} · #{{ musteri.MusteriID }}</p></div></div>
+<section class="kutu" style="max-width:760px"><form method="post" class="form iki-sutun">{{ csrf() }}
+  <label class="tam">Ad soyad<input name="ad_soyad" value="{{ musteri.AdSoyad or '' }}" maxlength="100" required></label>
+  <label>Telefon<input name="telefon" type="tel" value="{{ musteri.Telefon or '' }}" maxlength="20"></label><label>Posta kodu<input name="posta_kodu" value="{{ musteri.PostaKodu or '' }}" maxlength="10"></label>
+  <label>Şehir<input name="sehir" value="{{ musteri.Sehir or '' }}" maxlength="100"></label><label>Mahalle<input name="mahalle" value="{{ musteri.Mahalle or '' }}" maxlength="100"></label>
+  <label class="secim tam"><input type="checkbox" name="aktif" {{ 'checked' if musteri.AktifMi }}> Aktif müşteri</label>
+  <div class="satir tam"><button>Kaydet</button><a class="dugme ikincil" href="{{ url_for('musteri_detay', musteri_id=musteri.MusteriID) }}">Vazgeç</a></div></form></section>
+{% endblock %}

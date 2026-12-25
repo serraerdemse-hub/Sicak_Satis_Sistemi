@@ -1,18 +1,31 @@
-{% extends "base.html" %}
+{% extends "iskelet.html" %}
+{% import "parcalar.html" as p with context %}
 {% block baslik %}Giriş · Sıcak Satış Sistemi{% endblock %}
-{% block icerik %}
-<section class="giris-kutu">
-  <h1>Sıcak Satış Sistemi</h1>
-  <p class="soluk">Saha satış ekibi için rota, satış, stok ve tahsilat takibi</p>
-  <form method="post">
-    <label>Kullanıcı adı
-      <input name="kullanici_adi" autocomplete="username" required autofocus>
-    </label>
-    <label>Şifre
-      <input name="sifre" type="password" autocomplete="current-password" required>
-    </label>
-    <button type="submit">Giriş yap</button>
-  </form>
-  <p class="soluk kucuk">Demo: <code>temsilci1</code> veya <code>yonetici</code>, şifre <code>Demo123!</code></p>
-</section>
+{% block govde %}
+<main class="giris">
+  <section class="giris-tanitim">
+    <div class="marka"><span>{{ ikon('kamyon', 22) }}</span><span>Sıcak Satış<small>Saha satış yönetimi</small></span></div>
+    <div>
+      <h1>Araçtan satış, tek ekranda.</h1>
+      <ul>
+        <li>{{ ikon('rota', 24) }} Günlük rota ve müşteri ziyaretleri</li>
+        <li>{{ ikon('sepet', 24) }} Resimli katalogdan satış ve tahsilat</li>
+        <li>{{ ikon('kamyon', 24) }} Araç ve depo stoğu</li>
+        <li>{{ ikon('grafik', 24) }} Yönetim paneli ve performans raporları</li>
+      </ul>
+    </div>
+    <p class="kucuk" style="color:#a9b6cd;margin:0">Fiyatlar Brezilya realidir (R$). Olist açık veri setiyle hazırlanmış eğitim projesi.</p>
+  </section>
+  <section class="giris-form"><div>
+    <h2 style="font-size:26px;margin-bottom:20px">Giriş yap</h2>
+    {{ p.mesajlar() }}
+    <form method="post" class="form">
+      {{ csrf() }}
+      <label>Kullanıcı adı<input name="kullanici_adi" autocomplete="username" autocapitalize="none" required autofocus></label>
+      <label>Şifre<input name="sifre" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Giriş yap</button>
+    </form>
+    <p class="soluk kucuk">Demo hesaplar: <code>yonetici</code> yönetim panelini, <code>temsilci1</code> saha ekranını açar. Şifre: <code>Demo123!</code></p>
+  </div></section>
+</main>
 {% endblock %}

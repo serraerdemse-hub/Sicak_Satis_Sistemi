@@ -1,8 +1,10 @@
-{% extends "base.html" %}
-{% block icerik %}
-<section class="giris-kutu">
+{% extends "iskelet.html" %}
+{% import "parcalar.html" as p with context %}
+{% block baslik %}Bir sorun oluştu{% endblock %}
+{% block govde %}
+<main class="hata-sayfasi"><section class="kutu dikey">
   <h1>Bir sorun oluştu</h1>
-  <p>{{ mesaj }}</p>
-  <a class="dugme" href="{{ url_for('ana_sayfa') }}">Ana sayfaya dön</a>
-</section>
+  <div>{{ mesaj }}</div>
+  <div><a class="dugme" href="{{ url_for('ana_sayfa') }}">Ana sayfaya dön</a></div>
+</section></main>
 {% endblock %}

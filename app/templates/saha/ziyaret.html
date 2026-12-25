@@ -1,0 +1,114 @@
+{% extends "saha/taban.html" %}
+{% block baslik %}Ziyaret: {{ p.musteri_adi(musteri) }}{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>{{ p.musteri_adi(musteri) }}</h1>
+  <p>Müşteri #{{ musteri.MusteriID }} · {{ (musteri.Sehir or '')|title }} · {{ musteri.PostaKodu }}</p></div>
+  <div class="sag"><span class="soluk">Güncel borç</span><div class="kalin {{ 'borclu' if musteri.Bakiye > 0 }}" style="font-size:20px">{{ musteri.Bakiye|para }}</div></div></div>
+
+<form method="post" id="satis-formu" class="satis-duzeni">
+  {{ csrf() }}
+  <input type="hidden" name="musteri" value="{{ musteri.MusteriID }}">
+  {% if durak_id %}<input type="hidden" name="durak" value="{{ durak_id }}">{% endif %}
+
+  <div>
+    {% if not stok %}<section class="kutu">{{ p.bos('Araçta satılacak ürün yok. Yöneticinizden yükleme isteyin.', 'kamyon') }}</section>{% else %}
+    <div class="suzgec">
+      <label class="genis">Ürün ara<input type="search" id="urun-ara" placeholder="Ad veya kod"></label>
+      <label>Kategori<select id="urun-kategori"><option value="">Tümü</option>{% for k in stok|map(attribute='Kategori')|unique|list %}<option>{{ k|kategori }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="katalog" id="katalog">
+      {% for s in stok %}
+      <article class="urun-karti {{ 'tukendi' if s.Miktar == 0 }}" data-ad="{{ s.UrunAdi|urun_adi(s.UrunID) }}" data-kategori="{{ s.Kategori|kategori }}">
+        {{ p.urun_gorseli(s) }}
+        <h3>{{ s.UrunAdi|urun_adi(s.UrunID) }}</h3>
+        <div class="alt"><span class="fiyat">{{ s.ListeFiyati|para }}</span>
+          {% if s.Miktar == 0 %}<span class="etiket pasif">Tükendi</span>{% else %}<span class="{{ 'etiket uyari' if s.Miktar < AZ_STOK else 'soluk' }}">{{ s.Miktar }} adet</span>{% endif %}</div>
+        {% if s.Miktar > 0 %}
+        <div class="adetci"><button type="button" class="ikincil" data-adim="-1" aria-label="Azalt">−</button>
+          <input class="adet" type="number" name="adet_{{ s.UrunID }}" min="0" max="{{ s.Miktar }}" value="{{ form.get('adet_' ~ s.UrunID, '') }}" placeholder="0" data-fiyat="{{ s.ListeFiyati }}" aria-label="{{ s.UrunAdi|urun_adi(s.UrunID) }} adedi">
+          <button type="button" class="ikincil" data-adim="1" aria-label="Artır">+</button></div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    <div id="sonuc-yok" hidden>{{ p.bos('Aramaya uyan ürün yok.', 'ara') }}</div>
+    {% endif %}
+  </div>
+
+  <aside class="kutu sepet dikey" id="sepet-kutusu">
+    <div><h2 style="margin-bottom:8px">Sepet</h2><ul id="sepet"></ul><p id="sepet-bos" class="soluk">Ürün seçilmedi. Satış olmadıysa yalnızca sonucu işaretleyin.</p>
+      <div class="toplam" aria-live="polite"><span>Toplam</span><span id="toplam">R$ 0,00</span></div></div>
+    <fieldset><legend>Ziyaret sonucu</legend><div class="secenekler">
+      {% for k, v in ZIYARET_SONUCLARI.items() %}<label><input type="radio" name="sonuc" value="{{ k }}" required {{ 'checked' if form.get('sonuc') == k }}>{{ v }}</label>{% endfor %}</div></fieldset>
+    <fieldset id="tahsilat-alani"><legend>Peşin tahsilat</legend><div class="form">
+      <div class="satir" style="align-items:end;flex-wrap:nowrap"><label style="flex:1">Tutar<input name="tahsilat_tutari" id="tahsilat" inputmode="decimal" placeholder="Örnek: 1.234,50" value="{{ form.get('tahsilat_tutari', '') }}"></label>
+        <button type="button" class="ikincil" id="tamami">Tamamı</button></div>
+      <label>Ödeme türü<select name="tahsilat_turu"><option value="">Seçin</option>{% for k, v in TAHSILAT_TURLERI.items() %}<option value="{{ k }}" {{ 'selected' if form.get('tahsilat_turu') == k }}>{{ v }}</option>{% endfor %}</select></label>
+      <span class="soluk kucuk">Ödenmeyen kısım müşterinin borcuna eklenir.</span></div></fieldset>
+    <label>Not<textarea name="notlar" rows="2" maxlength="500">{{ form.get('notlar', '') }}</textarea></label>
+    <div class="satir kaydet"><button type="submit" style="flex:1">Ziyareti kaydet</button><a class="dugme ikincil" href="{{ url_for('rota') }}">Vazgeç</a></div>
+  </aside>
+</form>
+<a class="dugme sepet-cubugu" id="sepet-cubugu" href="#sepet-kutusu"><span>Sepete git ve kaydet</span><span id="cubuk-toplam"></span></a>
+{% endblock %}
+{% block betik %}
+<script>
+(() => {
+  const bicim = n => "R$ " + n.toLocaleString("tr-TR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const al = id => document.getElementById(id);
+  const sonuclar = [...document.querySelectorAll("input[name=sonuc]")];
+  const adetler = [...document.querySelectorAll("input.adet")];
+  let toplam = 0;
+
+  function hesapla() {
+    // Kurus hatasi olmamasi icin tam sayi (kurus) ile toplanir
+    let kurus = 0;
+    al("sepet").replaceChildren();
+    adetler.forEach(g => {
+      const adet = Math.max(0, parseInt(g.value) || 0), kart = g.closest(".urun-karti");
+      kart.classList.toggle("secili", adet > 0);
+      if (!adet) return;
+      const tutar = adet * Math.round(parseFloat(g.dataset.fiyat) * 100);
+      kurus += tutar;
+      const li = document.createElement("li"), sol = document.createElement("div"), sag = document.createElement("strong"), alt = document.createElement("small");
+      sol.textContent = kart.dataset.ad; alt.textContent = adet + " × " + bicim(parseFloat(g.dataset.fiyat));
+      sag.textContent = bicim(tutar / 100); sol.append(alt); li.append(sol, sag); al("sepet").append(li);
+    });
+    toplam = kurus / 100;
+    al("toplam").textContent = al("cubuk-toplam").textContent = bicim(toplam);
+    al("sepet-bos").hidden = kurus > 0;
+    al("tahsilat-alani").hidden = !kurus;
+    // Sepet doluyken yalnizca "Satis yapildi", bosken yalnizca digerleri secilebilir
+    sonuclar.forEach(r => {
+      const satis = r.value === "SatisYapildi";
+      r.disabled = satis !== kurus > 0;
+      if (r.disabled) r.checked = false; else if (satis) r.checked = true;
+    });
+  }
+  adetler.forEach(g => g.addEventListener("input", hesapla));
+  document.querySelectorAll("[data-adim]").forEach(d => d.addEventListener("click", () => {
+    const g = d.parentElement.querySelector("input");
+    g.value = Math.min(+g.max, Math.max(0, (parseInt(g.value) || 0) + +d.dataset.adim)) || "";
+    hesapla();
+  }));
+  al("tamami").addEventListener("click", () => al("tahsilat").value = toplam.toFixed(2).replace(".", ","));
+
+  function suz() {
+    const metin = al("urun-ara").value.trim().toLocaleLowerCase("tr"), kategori = al("urun-kategori").value;
+    let gorunen = 0;
+    document.querySelectorAll("#katalog .urun-karti").forEach(k => {
+      k.hidden = !(k.dataset.ad.toLocaleLowerCase("tr").includes(metin) && (!kategori || k.dataset.kategori === kategori));
+      k.style.display = k.hidden ? "none" : "";
+      gorunen += !k.hidden;
+    });
+    al("sonuc-yok").hidden = gorunen > 0;
+  }
+  al("urun-ara")?.addEventListener("input", suz);
+  al("urun-ara")?.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
+  al("urun-kategori")?.addEventListener("change", suz);
+  // Dar ekranda sepet urunlerin altindadir; gorunmuyorsa ona goturen cubuk cikar
+  new IntersectionObserver(([k]) => al("sepet-cubugu").hidden = k.isIntersecting).observe(al("sepet-kutusu"));
+  hesapla();
+})();
+</script>
+{% endblock %}

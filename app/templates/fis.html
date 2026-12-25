@@ -1,0 +1,19 @@
+{% import "parcalar.html" as p with context %}
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Satış fişi #{{ siparis.SiparisID }}</title>
+<style>
+  body { font: 14px/1.45 system-ui, "Segoe UI", sans-serif; color: #111; background: #e9edf3; margin: 0; padding: 24px 12px; }
+  main { background: #fff; width: 80mm; max-width: 100%; margin: 0 auto; padding: 6mm 5mm; box-sizing: border-box; }
+  h1 { font-size: 17px; text-align: center; margin: 0; } p { margin: 2px 0; } .orta { text-align: center; }
+  hr { border: 0; border-top: 1px dashed #777; margin: 10px 0; } table { width: 100%; border-collapse: collapse; } td { padding: 3px 0; vertical-align: top; } .sag { text-align: right; white-space: nowrap; }
+  .toplam td { font-weight: 700; font-size: 16px; } button { display: block; margin: 0 auto 16px; font: inherit; font-weight: 600; padding: 10px 22px; border: 0; border-radius: 8px; background: #c2410c; color: #fff; cursor: pointer; }
+  @media print { body { background: #fff; padding: 0; } button { display: none; } @page { margin: 0; } }
+</style></head><body>
+<button type="button" data-yazdir>Yazdır</button>
+<main><h1>Sıcak Satış</h1><p class="orta">Satış fişi (mali değeri yoktur)</p><hr>
+  <p>Fiş no: {{ siparis.SiparisID }}</p><p>Tarih: {{ siparis.SiparisTarihi|tarih }}</p><p>Müşteri: {{ p.musteri_adi(siparis) }} (#{{ siparis.MusteriID }})</p>
+  {% if siparis.Temsilci %}<p>Temsilci: {{ siparis.Temsilci }}{{ ' · ' ~ siparis.Plaka if siparis.Plaka }}</p>{% endif %}<hr>
+  <table>{% for k in kalemler %}<tr><td>{{ k.UrunAdi|urun_adi(k.UrunID) }}<br>{{ k.Miktar }} × {{ k.BirimFiyat|para }}</td><td class="sag">{{ k.SatirTutari|para }}</td></tr>{% endfor %}</table><hr>
+  <table><tr class="toplam"><td>Toplam</td><td class="sag">{{ siparis.SiparisToplami|para }}</td></tr>{% if siparis.SiparisKaynagi == 'Saha' %}<tr><td>Peşin ödenen</td><td class="sag">{{ siparis.TahsilatToplami|para }}</td></tr><tr><td>Kalan borç</td><td class="sag">{{ (siparis.SiparisToplami - siparis.TahsilatToplami)|para }}</td></tr>{% endif %}</table><hr>
+  <p class="orta">Teşekkür ederiz</p></main>
+<script src="{{ url_for('static', filename='uygulama.js') }}"></script></body></html>

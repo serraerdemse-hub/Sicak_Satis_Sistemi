@@ -1,0 +1,19 @@
+{% extends taban %}
+{% block baslik %}Talep #{{ talep.TalepID }}{% endblock %}
+{% block icerik %}
+{% set yonetici = kullanici.Rol == 'Yonetici' %}
+<div class="baslik"><div><h1>{{ TALEP_TURLERI[talep.TalepTuru] }}: {{ p.musteri_adi(talep) }}</h1><p>Talep #{{ talep.TalepID }} · {{ talep.OlusturmaTarihi|tarih }}</p></div>{{ p.talep_etiketi(talep.Durum) }}</div>
+<div class="izgara genis-dar">
+<div class="dikey">
+  <section class="kutu"><header><h2>Müşterinin talebi</h2></header><div class="not">{{ talep.Aciklama }}</div></section>
+  {% if yonetici %}<section class="kutu"><header><h2>Talebi yanıtla</h2></header>
+    <form method="post" action="{{ url_for('yonetim.talep_durum', talep_id=talep.TalepID) }}" class="form">{{ csrf() }}
+      <label>Durum<select name="durum">{% for k, v in TALEP_DURUMLARI.items() %}<option value="{{ k }}" {{ 'selected' if talep.Durum == k }}>{{ v }}</option>{% endfor %}</select></label>
+      <label>Yönetici notu <small>(temsilci de görür)</small><textarea name="yonetici_notu" rows="4" maxlength="1000">{{ talep.YoneticiNotu or '' }}</textarea></label><div><button>Kaydet</button></div></form></section>
+  {% elif talep.YoneticiNotu %}<section class="kutu"><header><h2>Yönetici notu</h2></header><div class="not">{{ talep.YoneticiNotu }}</div></section>{% endif %}
+</div>
+<div class="dikey">
+  <section class="kutu"><header><h2>Müşteri</h2></header><dl class="bilgi"><dt>Ad soyad</dt><dd><a href="{{ url_for('musteri_detay', musteri_id=talep.MusteriID) }}">{{ p.musteri_adi(talep) }}</a></dd><dt>Müşteri no</dt><dd>#{{ talep.MusteriID }}</dd><dt>Telefon</dt><dd>{{ talep.MusteriTelefon or '-' }}</dd><dt>Şehir</dt><dd>{{ (talep.Sehir or '-')|title }}</dd><dt>Posta kodu</dt><dd>{{ talep.PostaKodu or '-' }}</dd><dt>Güncel borç</dt><dd class="{{ 'borclu' if musteri.Bakiye > 0 }}">{{ musteri.Bakiye|para }}</dd></dl></section>
+  <section class="kutu"><header><h2>Kaydeden temsilci</h2></header><dl class="bilgi"><dt>Ad soyad</dt><dd>{% if talep.Temsilci and yonetici %}<a href="{{ url_for('yonetim.kullanici_detay', kullanici_id=talep.TemsilciKullaniciID) }}">{{ talep.Temsilci }}</a>{% else %}{{ talep.Temsilci or 'Yönetim' }}{% endif %}</dd>{% if talep.Plaka %}<dt>Araç</dt><dd><span class="plaka">{{ talep.Plaka }}</span></dd>{% endif %}<dt>Son güncelleme</dt><dd>{{ talep.GuncellemeTarihi|tarih }}</dd><dt>Çözüm tarihi</dt><dd>{{ talep.CozumTarihi|tarih }}</dd></dl></section>
+</div></div>
+{% endblock %}

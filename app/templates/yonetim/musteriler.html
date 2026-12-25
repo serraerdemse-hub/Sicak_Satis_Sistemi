@@ -1,0 +1,9 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}Müşteriler{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Müşteriler</h1><p>{{ (liste[0].Toplam if liste else 0)|sayi }} {{ 'sonuç' if arama else 'müşteri rotalarda. Tüm müşterilerde aramak için arama kutusunu kullanın.' }}</p></div></div>
+<form class="suzgec"><label class="genis">Ara<input type="search" name="q" value="{{ arama }}" placeholder="Ad soyad, telefon, numara, şehir veya posta kodu"></label>{{ p.temsilci_secimi(temsilciler, temsilci_id) }}<label class="secim" style="min-height:44px"><input type="checkbox" name="borclu" value="1" data-otomatik {{ 'checked' if borclu }}> Yalnızca borçlular</label><button>{{ ikon('ara') }} Ara</button></form>
+<section class="kutu tabloluk">{% if not liste %}{{ p.bos('Kayıt bulunamadı.', 'musteri') }}{% else %}<div class="tablo"><table><thead><tr><th>Müşteri</th><th>Telefon</th><th>Şehir</th><th>Rota</th><th>Temsilci</th><th>Son satış</th><th class="sag">Borç</th></tr></thead><tbody>
+{% for m in liste %}<tr><td>{{ p.kisi(p.musteri_adi(m), url_for('musteri_detay', musteri_id=m.MusteriID), '#' ~ m.MusteriID) }}</td><td>{{ m.Telefon or '-' }}</td><td>{{ (m.Sehir or '-')|title }}<small>{{ m.PostaKodu }}</small></td><td>{{ m.RotaAdi or '-' }}</td><td>{{ m.Temsilci or '-' }}</td><td>{{ m.SonSatisTarihi|tarih(False) }}</td><td class="sag {{ 'borclu' if m.Bakiye > 0 }}">{{ m.Bakiye|para }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}</section>{{ p.sayfalama(sayfa, liste[0].Toplam if liste else 0, SAYFA_BOYU) }}
+{% endblock %}

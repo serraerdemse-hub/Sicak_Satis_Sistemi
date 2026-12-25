@@ -1,118 +1,46 @@
-{% extends "base.html" %}
+{% extends taban %}
+{% block baslik %}{{ p.musteri_adi(musteri) }}{% endblock %}
 {% block icerik %}
-<div class="baslik-satiri">
-  <h1>Müşteri #{{ musteri.MusteriID }}</h1>
-  {% if kullanici.Rol == 'SatisTemsilcisi' %}
-  <a class="dugme" href="{{ url_for('ziyaret', musteri=musteri.MusteriID) }}">Rota dışı ziyaret</a>
-  {% endif %}
+{% set yonetici = kullanici.Rol == 'Yonetici' %}
+<div class="baslik"><div class="satir"><span class="avatar buyuk" aria-hidden="true">{{ p.musteri_adi(musteri)|bas_harfler }}</span><div><h1>{{ p.musteri_adi(musteri) }}</h1>
+  <p>Müşteri #{{ musteri.MusteriID }}{% if not musteri.AktifMi %} · <span class="etiket pasif">Pasif</span>{% endif %}</p></div></div>
+  {% if yonetici %}<a class="dugme ikincil" href="{{ url_for('yonetim.musteri_duzenle', musteri_id=musteri.MusteriID) }}">{{ ikon('duzenle') }} Düzenle</a>
+  {% else %}<a class="dugme" href="{{ url_for('ziyaret', musteri=musteri.MusteriID) }}">Rota dışı ziyaret</a>{% endif %}</div>
+
+<div class="izgara genis-dar">
+<div class="dikey">
+  <section class="kutu"><header><h2>Müşteri bilgileri</h2></header>
+    <dl class="bilgi">
+      <dt>Telefon</dt><dd>{% if musteri.Telefon %}<a href="tel:{{ musteri.Telefon|replace(' ', '') }}">{{ musteri.Telefon }}</a>{% else %}-{% endif %}</dd>
+      <dt>Adres</dt><dd>{{ [musteri.Mahalle, (musteri.Sehir or '')|title, musteri.Eyalet, musteri.PostaKodu]|select|join(', ') or '-' }}</dd>
+      <dt>Rota</dt><dd>{{ musteri.RotaAdi or 'Rotada değil' }}</dd>
+      <dt>Temsilci</dt><dd>{% if musteri.Temsilci and yonetici %}<a href="{{ url_for('yonetim.kullanici_detay', kullanici_id=musteri.TemsilciKullaniciID) }}">{{ musteri.Temsilci }}</a>{% else %}{{ musteri.Temsilci or '-' }}{% endif %}{% if musteri.Plaka %} <span class="plaka">{{ musteri.Plaka }}</span>{% endif %}</dd>
+    </dl></section>
+  <section class="kutu tabloluk"><header><h2>Siparişler</h2></header>
+    {% if not siparisler %}{{ p.bos('Sipariş yok.', 'sepet') }}{% else %}<div class="tablo"><table>
+    <thead><tr><th>No</th><th>Kaynak</th><th>Tarih</th><th>Durum</th><th class="sag">Adet</th><th class="sag">Tutar</th><th class="sag">Peşin</th></tr></thead><tbody>
+    {% for s in siparisler %}<tr><td><a href="{{ url_for('siparis_detay', siparis_id=s.SiparisID) }}">#{{ s.SiparisID }}</a></td><td><span class="etiket {{ s.SiparisKaynagi }}">{{ 'Saha' if s.SiparisKaynagi == 'Saha' else 'E-ticaret' }}</span></td><td>{{ s.SiparisTarihi|tarih }}</td><td>{{ SIPARIS_DURUMLARI.get(s.SiparisDurumu, s.SiparisDurumu) }}</td><td class="sag">{{ s.UrunAdedi }}</td><td class="sag">{{ s.SiparisToplami|para }}</td><td class="sag">{{ s.TahsilatToplami|para if s.SiparisKaynagi == 'Saha' else '-' }}</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}</section>
+  <section class="kutu tabloluk"><header><h2>Son ziyaretler</h2></header>
+    {% if not ziyaretler %}{{ p.bos('Ziyaret yok.', 'rota') }}{% else %}<div class="tablo"><table><thead><tr><th>Tarih</th><th>Temsilci</th><th>Sonuç</th><th>Not</th></tr></thead><tbody>
+    {% for z in ziyaretler %}<tr><td>{{ z.ZiyaretTarihi|tarih }}</td><td>{{ z.Temsilci }}</td><td>{{ p.ziyaret_etiketi(z.Sonuc) }}</td><td class="kucuk">{{ z.Notlar or '' }}</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}</section>
 </div>
-
-<div class="kartlar">
-  <div class="kart"><span>Şehir</span><strong>{{ musteri.Sehir }}</strong></div>
-  <div class="kart"><span>Eyalet</span><strong>{{ musteri.Eyalet or '-' }}</strong></div>
-  <div class="kart"><span>Posta kodu</span><strong>{{ musteri.PostaKodu }}</strong></div>
-  <div class="kart"><span>Güncel borç</span><strong class="{{ 'borclu' if musteri.Bakiye > 0 }}">{{ musteri.Bakiye|para }}</strong></div>
-</div>
-<p class="soluk kucuk">Olist müşteri kimliği: <code>{{ musteri.OlistMusteriUniqueID or '-' }}</code></p>
-
-<div class="izgara">
-  <form method="post" action="{{ url_for('tahsilat', musteri_id=musteri.MusteriID) }}" class="kutu">
-    <h2>Tahsilat al</h2>
-    <label>Tutar <input name="tutar" inputmode="decimal" placeholder="0,00" required></label>
-    <label>Tür
-      <select name="tur" required>
-        {% for k, v in TAHSILAT_TURLERI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
-      </select>
-    </label>
-    <label>Açıklama <input name="aciklama" maxlength="200"></label>
-    <button type="submit" {{ 'disabled' if musteri.Bakiye <= 0 }}>Tahsil et</button>
-    {% if musteri.Bakiye <= 0 %}<p class="soluk kucuk">Müşterinin borcu yok.</p>{% endif %}
-  </form>
-
-  <form method="post" action="{{ url_for('talep_ekle', musteri_id=musteri.MusteriID) }}" class="kutu">
-    <h2>Talep / şikâyet kaydet</h2>
-    <label>Tür
-      <select name="tur" required>
-        {% for k, v in TALEP_TURLERI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
-      </select>
-    </label>
-    <label>Açıklama <textarea name="aciklama" rows="3" maxlength="1000" required></textarea></label>
-    <button type="submit">Kaydet</button>
-  </form>
-</div>
-
-<h2>Siparişler</h2>
-{% if not siparisler %}<p class="bos">Sipariş yok.</p>{% else %}
-<table>
-  <thead><tr><th>No</th><th>Kaynak</th><th>Tarih</th><th>Durum</th><th class="sag">Adet</th><th class="sag">Tutar</th><th class="sag">Peşin tahsilat</th></tr></thead>
-  <tbody>
-    {% for s in siparisler %}
-    <tr>
-      <td><a href="{{ url_for('siparis_detay', siparis_id=s.SiparisID) }}">#{{ s.SiparisID }}</a></td>
-      <td><span class="etiket {{ s.SiparisKaynagi }}">{{ 'Saha' if s.SiparisKaynagi == 'Saha' else 'E-ticaret' }}</span></td>
-      <td>{{ s.SiparisTarihi|tarih }}</td>
-      <td>{{ SIPARIS_DURUMLARI.get(s.SiparisDurumu, s.SiparisDurumu) }}</td>
-      <td class="sag">{{ s.UrunAdedi }}</td>
-      <td class="sag">{{ s.SiparisToplami|para }}</td>
-      <td class="sag">{{ s.TahsilatToplami|para if s.SiparisKaynagi == 'Saha' else '-' }}</td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-{% endif %}
-
-<div class="izgara">
-  <div>
-    <h2>Son ziyaretler</h2>
-    {% if not ziyaretler %}<p class="bos">Ziyaret yok.</p>{% else %}
-    <table>
-      <thead><tr><th>Tarih</th><th>Temsilci</th><th>Sonuç</th><th>Not</th></tr></thead>
-      <tbody>
-        {% for z in ziyaretler %}
-        <tr>
-          <td>{{ z.ZiyaretTarihi|tarih }}</td>
-          <td>{{ z.Temsilci }}</td>
-          <td><span class="etiket {{ z.Sonuc }}">{{ ZIYARET_SONUCLARI[z.Sonuc] }}</span></td>
-          <td class="kucuk">{{ z.Notlar or '' }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% endif %}
-  </div>
-  <div>
-    <h2>Tahsilatlar</h2>
-    {% if not tahsilatlar %}<p class="bos">Tahsilat yok.</p>{% else %}
-    <table>
-      <thead><tr><th>Tarih</th><th>Tür</th><th class="sag">Tutar</th></tr></thead>
-      <tbody>
-        {% for t in tahsilatlar %}
-        <tr>
-          <td>{{ t.TahsilatTarihi|tarih }}</td>
-          <td>{{ TAHSILAT_TURLERI[t.TahsilatTuru] }}</td>
-          <td class="sag">{{ t.Tutar|para }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% endif %}
-  </div>
-</div>
-
-<h2>Talepler</h2>
-{% if not talepler %}<p class="bos">Talep yok.</p>{% else %}
-<table>
-  <thead><tr><th>Tarih</th><th>Tür</th><th>Açıklama</th><th>Durum</th></tr></thead>
-  <tbody>
-    {% for t in talepler %}
-    <tr>
-      <td>{{ t.OlusturmaTarihi|tarih }}</td>
-      <td>{{ TALEP_TURLERI[t.TalepTuru] }}</td>
-      <td>{{ t.Aciklama }}</td>
-      <td><span class="etiket {{ t.Durum }}">{{ TALEP_DURUMLARI[t.Durum] }}</span></td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-{% endif %}
+<div class="dikey">
+  <section class="kutu"><span class="soluk">Güncel borç</span><div class="kalin {{ 'borclu' if musteri.Bakiye > 0 }}" style="font-size:30px;margin-bottom:12px">{{ musteri.Bakiye|para }}</div>
+    {% if musteri.Bakiye > 0 %}
+    <form method="post" action="{{ url_for('tahsilat', musteri_id=musteri.MusteriID) }}" class="form">{{ csrf() }}
+      <label>Tahsil edilecek tutar<input name="tutar" inputmode="decimal" placeholder="Örnek: 1.234,50" required></label>
+      <label>Ödeme türü<select name="tur" required>{% for k, v in TAHSILAT_TURLERI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label>Açıklama <small>(isteğe bağlı)</small><input name="aciklama" maxlength="200"></label><button>Tahsil et</button></form>
+    {% else %}<span class="etiket aktif">{{ ikon('tik', 16) }} Borcu yok</span>{% endif %}</section>
+  <section class="kutu"><header><h2>Talep kaydet</h2></header>
+    <form method="post" action="{{ url_for('talep_ekle', musteri_id=musteri.MusteriID) }}" class="form">{{ csrf() }}
+      <label>Tür<select name="tur" required>{% for k, v in TALEP_TURLERI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label>Açıklama<textarea name="aciklama" rows="3" maxlength="1000" required></textarea></label><button class="ikincil">Talebi kaydet</button></form></section>
+  <section class="kutu tabloluk"><header><h2>Talepler</h2></header>{% if not talepler %}{{ p.bos('Talep yok.', 'mesaj') }}{% else %}<div class="tablo"><table><tbody>
+    {% for t in talepler %}<tr><td><a href="{{ url_for('talep_detay', talep_id=t.TalepID) }}">{{ TALEP_TURLERI[t.TalepTuru] }}</a><small>{{ t.OlusturmaTarihi|tarih(False) }}</small></td><td class="sag">{{ p.talep_etiketi(t.Durum) }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</section>
+  <section class="kutu tabloluk"><header><h2>Tahsilatlar</h2></header>{% if not tahsilatlar %}{{ p.bos('Tahsilat yok.', 'para') }}{% else %}<div class="tablo"><table><tbody>
+    {% for t in tahsilatlar %}<tr><td>{{ TAHSILAT_TURLERI[t.TahsilatTuru] }}<small>{{ t.TahsilatTarihi|tarih }}</small></td><td class="sag">{{ t.Tutar|para }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</section>
+</div></div>
 {% endblock %}

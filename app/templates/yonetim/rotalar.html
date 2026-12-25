@@ -1,0 +1,11 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}Günlük rotalar{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Günlük rotalar</h1><p>{% if secili %}{{ secili.AdSoyad }}{% if secili.Plaka %} · <span class="plaka">{{ secili.Plaka }}</span>{% endif %} · {{ tarih|tarih }}{% endif %}</p></div></div>
+<form class="suzgec"><label>Tarih<input type="date" name="tarih" value="{{ tarih.isoformat() }}" data-otomatik></label>{{ p.temsilci_secimi(temsilciler, temsilci_id, False) }}</form>
+{% if not duraklar %}<section class="kutu">{{ p.bos('Bu gün için tanımlı rota yok. Rotalar Pazartesi–Cuma günleri içindir.', 'takvim') }}</section>{% else %}
+<section class="kutu tabloluk"><header><h2>{{ duraklar[0].RotaAdi }}</h2><span class="kalin">{{ ziyaret_edilen }} / {{ duraklar|length }} durak ziyaret edildi</span></header>
+<div class="tablo"><table><thead><tr><th>Sıra</th><th>Müşteri</th><th>Telefon</th><th>Posta kodu</th><th class="sag">Borç</th><th>Ziyaret</th></tr></thead><tbody>
+{% for d in duraklar %}<tr><td>{{ d.SiraNo }}</td><td><a class="kalin" href="{{ url_for('musteri_detay', musteri_id=d.MusteriID) }}">{{ p.musteri_adi(d) }}</a></td><td>{{ d.Telefon or '-' }}</td><td>{{ d.PostaKodu }}</td><td class="sag {{ 'borclu' if d.Bakiye > 0 }}">{{ d.Bakiye|para }}</td><td>{% if d.ZiyaretID %}{{ p.ziyaret_etiketi(d.ZiyaretSonucu) }} <span class="soluk">{{ d.ZiyaretTarihi.strftime('%H:%M') }}</span>{% else %}<span class="etiket bekliyor">Bekliyor</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% endblock %}

@@ -11,21 +11,32 @@ Sistemde müşteriler, satış temsilcileri, ürünler, depo ve araç stokları,
 **Veritabanı**
 - 18 ilişkisel tablo: birincil ve yabancı anahtarlar, CHECK, UNIQUE ve filtreli UNIQUE kısıtlar
 - 6 Staging tablosu ve gerçek Olist verisinin temizlenerek aktarılması (BULK INSERT, TRY_CONVERT)
-- 12 stored procedure. Ana işlem `sp_SatisYap`: siparişi oluşturur, araç stoğunu düşer, ziyareti günceller ve tahsilatı kaydeder. Hepsi tek transaction içinde yapılır.
+- 18 stored procedure. Ana işlem `sp_SatisYap`: siparişi oluşturur, araç stoğunu düşer, ziyareti günceller ve tahsilatı kaydeder. Hepsi tek transaction içinde yapılır.
 - 2 trigger: stok hareketlerini anlık stoğa yansıtma (stok eksiye düşerse işlemi geri alır) ve talep tarihlerini otomatik doldurma
 - 2 fonksiyon (`fn_MusteriBakiye`, `fn_HaftaGunu`), 1 tablo tipi (`SatisKalemiTipi`)
 - 6 view ve rapor sorguları: temsilci performansı, müşteri borçları, araç ve depo stokları
 - Tuzlu SHA2_256 ile şifre saklama
 - 11 test senaryosu ve indeks performans testi
 
-**Web uygulaması**
-- Rol tabanlı giriş: satış temsilcisi ve yönetici
-- Günlük rota: duraklar, ziyaret durumu, müşteri borcu
-- Ziyaret ve satış ekranı: araçtaki ürünlerden sepet oluşturma, peşin veya kısmi tahsilat
-- Müşteri kartı: siparişler, ziyaretler, tahsilatlar, talepler; borç tahsili ve talep kaydı
-- Stok: temsilci kendi aracını görür; yönetici depoya giriş ve araca yükleme yapar
-- Gün sonu raporu ve temsilci performans tablosu
-- Talep takibi; yönetici talep durumunu günceller
+**Web uygulaması — saha ekranı (temsilci)**
+- Ana sayfa: sıradaki durak, bugünkü satış ve tahsilat, aylık hedef
+- Günlük rota, müşteri kartı, borç tahsili ve talep kaydı
+- Satış ekranı: ürün resimleri, arama, adet düğmeleri, sepet, peşin veya kısmi tahsilat
+- Araç stoğu, satış geçmişi, yazdırılabilir satış fişi, gün sonu raporu (kasaya teslim edilecek nakit)
+- Telefonda alt menüyle, bilgisayarda üst menüyle çalışır
+
+**Web uygulaması — yönetim paneli (`/yonetim`, yalnızca yönetici)**
+- Kontrol paneli: günlük özet, 30 günlük ciro grafiği, ziyaret sonuçları, temsilcilerin rota ve hedef durumu
+- Kullanıcılar: iletişim bilgisi, kullandığı araç ve plaka, son giriş, hedef; ekleme, düzenleme, pasif yapma, şifre değiştirme
+- Araçlar: plaka, marka, kullanan temsilci, araçtaki stok ve değeri; ekleme, düzenleme, temsilciye atama
+- Ürünler ve resimler: bilgisayardan yükleme, internet adresinden alma, Wikimedia Commons'ta arama, resimsiz ürünlere toplu resim bulma
+- Stok: depoya giriş, araca yükleme, araçtan geri alma, tüm stok hareketleri
+- Satış ve tahsilat listeleri (tarih ve temsilci süzgeci, Excel için CSV), müşteriler, talepler, raporlar
+
+**Güvenlik**
+- Temsilci yalnızca kendi rotasındaki veya daha önce ziyaret ettiği müşterileri açabilir; panel yalnızca yöneticiye açıktır
+- Formlarda CSRF koruması, 5 hatalı girişten sonra 5 dakika bekleme, pasif yapılan kullanıcının oturumunun kapanması
+- Yüklenen dosyanın gerçekten resim olduğu içeriğinden anlaşılır; internet adresinden alırken yerel ağ adresleri engellenir
 
 ## Veri seti
 
@@ -38,7 +49,8 @@ Gerçek ticari veri için **Olist Brazilian E-Commerce Public Dataset** kullanı
 
 **Gerçek ve simüle veri ayrımı.** Olist bir e-ticaret veri setidir. Müşteriler, ürünler, kategoriler, siparişler, ödemeler ve ürün fiyatları gerçektir. Satış temsilcisi, araç, depo, rota, ziyaret, saha satışı, tahsilat ve talep bilgisi ise Olist'te yoktur. Bu modüller `11_load_field_sales_test_data.sql` ile **simüle edilmiş test verisiyle** doldurulur:
 
-- Kişi adları, telefonlar ve plakalar (`SIM-001` gibi) hayalidir.
+- Kişi adları, telefonlar ve plakalar (`SIM-001` gibi) hayalidir. Olist müşteri adı vermediği için **müşteri ad soyadları da simüledir** (`16_admin_panel_updates.sql`); araç markaları ve aylık hedefler de öyle.
+- Ürün resimleri ürünün kendi fotoğrafı değildir, kategorisini temsil eder. Wikimedia Commons ve Openverse'ten alınan serbest lisanslı görsellerdir; sahibi ve lisansı ürün kartında yazar.
 - Rotalar gerçek São Paulo müşterilerinden, posta koduna göre sıralanarak oluşturulur.
 - Saha satışları tabloya doğrudan yazılmaz. Her biri gerçek bir temsilci gibi `sp_SatisYap` ile yapılır.
 - Olist ürün adı vermez. Ürün adı kategoriden türetilir (`bed bath table #4244A3` gibi). Liste fiyatı, ürünün Olist'teki gerçek satış fiyatlarının ortalamasıdır.
@@ -117,6 +129,7 @@ erDiagram
 | 13 | `13_checks_and_reports.sql` | Veri bütünlüğü kontrolleri ve raporlar |
 | 14 | `14_index_performance_test.sql` | İndeksli ve indekssiz sorgu karşılaştırması |
 | 15 | `15_test_scenarios.sql` | İş kuralı ve transaction testleri |
+| 16 | `16_admin_panel_updates.sql` | Yönetim paneli için gereken sütunları, simüle müşteri adlarını ve procedure'leri ekler. 10 veya 11 yeniden çalıştırılırsa bu da yeniden çalıştırılmalıdır. |
 | — | `99_reset_field_sales_data.sql` | Simüle saha verisini siler (11'i yeniden çalıştırmak için) |
 
 Tüm dosyalar tekrar çalıştırılabilir: var olan tablolar yeniden oluşturulmaz, aktarılmış kayıtlar ikinci kez eklenmez. Veri aktarımları transaction içinde yapılır.
@@ -135,16 +148,17 @@ copy .env.example .env
 ```
 
 3. `.env` dosyasındaki `SERVER=` değerini SSMS'te bağlandığınız sunucu adıyla değiştirin.
-4. `python app.py` ile başlatıp tarayıcıda <http://127.0.0.1:5000> adresini açın.
+4. Aynı dosyada `SICAKSATIS_GIZLI_ANAHTAR` için rastgele bir değer yazın. Üretmek için: `python -c "import secrets; print(secrets.token_hex(32))"`. Boş veya örnek değer kalırsa uygulama geçici anahtar üretir ve her yeniden başlatmada oturumlar kapanır.
+5. `python app.py` ile başlatıp tarayıcıda <http://127.0.0.1:5000> adresini açın.
 
 **Demo kullanıcılar** (şifre hepsi için `Demo123!`):
 
 | Kullanıcı | Rol | Ne görür |
 |---|---|---|
-| `yonetici` | Yönetici | Tüm temsilcilerin rotaları, günlük özet, stok yönetimi, performans raporu, talep yönetimi |
+| `yonetici` | Yönetici | Yönetim paneli: kullanıcılar, araçlar, ürünler ve resimler, stok, satışlar, müşteriler, talepler, raporlar |
 | `temsilci1` … `temsilci6` | Satış temsilcisi | Kendi rotası, ziyaret ve satış, kendi aracının stoğu, gün sonu raporu |
 
-Uygulama testleri veritabanı gerektirmez: `cd app` ve ardından `python -m pytest -q`.
+Testler için: `cd app`, `pip install -r requirements-dev.txt`, `python -m pytest -q`. Ayrıntılar: [docs/Test_Senaryolari.md](docs/Test_Senaryolari.md)
 
 ### Beklenen kayıt sayıları
 
@@ -166,12 +180,15 @@ Uygulama testleri veritabanı gerektirmez: `cd app` ve ardından `python -m pyte
 ```
 Sicak_Satis_Sistemi/
 ├── README.md
-├── database/            SQL dosyaları (01–15, 99)
+├── database/            SQL dosyaları (01–16, 99)
 ├── docs/                ER diyagramı, normalizasyon, test senaryoları
 └── app/                 Flask web uygulaması
-    ├── app.py           sayfalar ve formlar
+    ├── app.py           giriş, temsilci sayfaları, ortak kartlar
+    ├── yonetim.py       yönetim paneli (/yonetim)
+    ├── ortak.py         yetki, CSRF, biçimlendirme, simgeler
+    ├── resim.py         ürün resmi yükleme ve internetten alma
     ├── veri.py          veritabanı erişimi (stored procedure çağrıları)
-    ├── templates/       HTML şablonları
-    ├── static/          CSS
+    ├── templates/       HTML şablonları (saha/, yonetim/ ve ortak sayfalar)
+    ├── static/          CSS, JavaScript, ürün resimleri
     └── tests/           uygulama testleri
 ```

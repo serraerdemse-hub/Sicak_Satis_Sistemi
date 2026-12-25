@@ -1,0 +1,33 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}Ürünler{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Ürünler ve resimler</h1><p>{{ (liste[0].Toplam if liste else 0)|sayi }} ürün</p></div>
+  {% if resimsiz_sayisi %}<div class="sag"><button type="button" id="toplu-resim" data-adres="{{ url_for('yonetim.toplu_resim') }}" data-csrf="{{ csrf_belirteci() }}">{{ ikon('dunya') }} {{ resimsiz_sayisi }} resimsiz ürüne internetten resim bul</button></div>{% endif %}</div>
+<div id="toplu-durum" class="kutu" style="margin-bottom:16px" hidden><div class="olcek" style="margin-bottom:8px"><div style="width:0"></div></div><span aria-live="polite"></span></div>
+<nav class="sekmeler">{% for k, v in [('stokta', 'Stoktaki ürünler'), ('resimsiz', 'Resmi olmayanlar (' ~ resimsiz_sayisi ~ ')'), ('hepsi', 'Tüm ürünler')] %}<a href="{{ url_for('yonetim.urunler', filtre=k) }}" class="{{ 'aktif' if filtre == k }}">{{ v }}</a>{% endfor %}</nav>
+<form class="suzgec"><input type="hidden" name="filtre" value="{{ filtre }}"><label class="genis">Ara<input type="search" name="q" value="{{ arama }}" placeholder="Ürün adı, kod, numara veya kategori"></label><label>Kategori<select name="kategori" data-otomatik><option value="">Tümü</option>{% for k in kategoriler %}<option value="{{ k.KategoriID }}" {{ 'selected' if k.KategoriID == kategori_id }}>{{ k.Ad }}</option>{% endfor %}</select></label><button>{{ ikon('ara') }} Ara</button></form>
+{% if not liste %}<section class="kutu">{{ p.bos('Bu ölçütlere uyan ürün yok.') }}</section>{% else %}<div class="katalog">
+{% for u in liste %}<a class="urun-karti" href="{{ url_for('yonetim.urun_detay', urun_id=u.UrunID) }}">{{ p.urun_gorseli(u) }}<span class="soluk kucuk">{{ u.Kategori|kategori }}</span><h3>{{ u.UrunAdi|urun_adi(u.UrunID) }}</h3><div class="alt"><span class="fiyat">{{ u.ListeFiyati|para if u.ListeFiyati else 'Fiyat yok' }}</span>{% if not u.AktifMi %}<span class="etiket pasif">Pasif</span>{% endif %}</div><span class="soluk kucuk">Depo {{ u.DepoMiktari|sayi }} · Araç {{ u.AracMiktari|sayi }}</span></a>{% endfor %}</div>{{ p.sayfalama(sayfa, liste[0].Toplam, 24) }}{% endif %}
+{% endblock %}
+{% block betik %}<script>
+  // Her istekte bir urun islenir; boylece ilerleme gorunur ve islem yarida birakilabilir.
+  document.getElementById("toplu-resim")?.addEventListener("click", async e => {
+    const d = e.currentTarget, kutu = document.getElementById("toplu-durum"), yazi = kutu.querySelector("span"), olcek = kutu.querySelector(".olcek > div");
+    const atla = []; let basarili = 0, toplam = 0, hata = "";
+    d.disabled = true; kutu.hidden = false; yazi.textContent = "Resimler aranıyor…";
+    try {
+      while (true) {
+        const y = await fetch(d.dataset.adres, {method: "POST", headers: {"X-CSRF": d.dataset.csrf}, body: new URLSearchParams({atla: atla.join(",")})});
+        if (!y.ok) throw new Error("Sunucu yanıtı: " + y.status);
+        const s = await y.json();
+        if (s.bitti) break;
+        if (s.basarili) basarili++; else { atla.push(s.urun_id); hata = s.hata; if (hata.includes("sınır")) break; }
+        toplam = basarili + atla.length + s.kalan;
+        olcek.style.width = 100 * (basarili + atla.length) / Math.max(1, basarili + s.kalan + atla.length) + "%";
+        yazi.textContent = `${basarili} resim eklendi. Son ürün: ${s.urun}`;
+      }
+    } catch (x) { hata = x.message; }
+    yazi.textContent = `${basarili} ürüne resim eklendi.` + (atla.length ? ` ${atla.length} üründe eklenemedi (${hata}).` : hata ? ` İşlem durdu: ${hata}` : "") + " Sayfayı yenileyince resimler görünür.";
+    if (basarili && !hata) location.reload();
+  });
+</script>{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "saha/taban.html" %}
+{% block baslik %}Satışlarım{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Satışlarım</h1><p>{% if liste %}{{ liste[0].Toplam|sayi }} satış · {{ liste[0].ToplamTutar|para }}{% else %}Bu aralıkta satış yok{% endif %}</p></div></div>
+<form class="suzgec"><label>Başlangıç<input type="date" name="bas" value="{{ bas.isoformat() }}" data-otomatik></label><label>Bitiş<input type="date" name="son" value="{{ son.isoformat() }}" data-otomatik></label></form>
+<section class="kutu tabloluk">{% if not liste %}{{ p.bos('Seçilen tarihlerde satış yok.', 'sepet') }}{% else %}
+<div class="tablo"><table><thead><tr><th>Sipariş</th><th>Müşteri</th><th>Tarih</th><th class="sag">Tutar</th><th class="sag">Kalan</th></tr></thead><tbody>
+{% for s in liste %}<tr><td><a href="{{ url_for('siparis_detay', siparis_id=s.SiparisID) }}">#{{ s.SiparisID }}</a></td><td><a href="{{ url_for('musteri_detay', musteri_id=s.MusteriID) }}">{{ p.musteri_adi(s) }}</a></td><td>{{ s.SiparisTarihi|tarih }}</td><td class="sag">{{ s.SiparisToplami|para }}</td><td class="sag {{ 'borclu' if s.Kalan > 0 }}">{{ s.Kalan|para }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}</section>
+<p class="soluk kucuk">Kalan, satış anında ödenmeyen kısımdır. Sonradan yapılan tahsilatlar müşterinin güncel borcundan düşülür.</p>
+{{ p.sayfalama(sayfa, liste[0].Toplam if liste else 0, SAYFA_BOYU) }}
+{% endblock %}

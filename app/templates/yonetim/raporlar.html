@@ -1,0 +1,11 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}Raporlar{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Raporlar</h1><p>Temsilci performansı ve gün sonu</p></div><button type="button" class="ikincil yazdirma" data-yazdir>{{ ikon('yazdir') }} Yazdır</button></div>
+<section class="kutu tabloluk" style="margin-bottom:28px"><header><h2>Temsilci performansı</h2><span class="soluk">Tüm dönem</span></header><div class="tablo"><table><thead><tr><th>Temsilci</th><th class="sag">Ziyaret</th><th class="sag">Satışa dönüşüm</th><th class="sag">Satış</th><th class="sag">Ciro</th><th class="sag">Ortalama sepet</th><th class="sag">Tahsilat</th></tr></thead><tbody>
+{% for t in performans %}<tr><td>{{ p.kisi(t.AdSoyad, None, t.Bolge) }}</td><td class="sag">{{ t.ZiyaretSayisi|sayi }}</td><td class="sag">%{{ (t.DonusumOrani or 0)|string|replace('.', ',') }}</td><td class="sag">{{ t.SatisSayisi|sayi }}</td><td class="sag kalin">{{ t.SatisTutari|para }}</td><td class="sag">{{ t.OrtalamaSepet|para }}</td><td class="sag">{{ t.TahsilatTutari|para }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+<h2 style="margin-bottom:12px">Gün sonu raporu</h2>
+<form class="suzgec"><label>Tarih<input type="date" name="tarih" value="{{ tarih.isoformat() }}" data-otomatik></label>{{ p.temsilci_secimi(temsilciler, temsilci_id, False) }}</form>
+{% if rapor %}{{ p.gun_raporu(rapor) }}{% endif %}
+{% endblock %}

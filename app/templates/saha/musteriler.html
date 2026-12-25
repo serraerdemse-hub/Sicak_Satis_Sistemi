@@ -1,0 +1,14 @@
+{% extends "saha/taban.html" %}
+{% block baslik %}Müşterilerim{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Müşterilerim</h1><p>Rotanızdaki {{ (liste[0].Toplam if liste else 0)|sayi }} müşteri</p></div></div>
+<form class="suzgec"><label class="genis">Ara<input type="search" name="q" value="{{ arama }}" placeholder="Ad soyad, telefon, numara veya posta kodu"></label>
+  <label class="secim" style="min-height:44px"><input type="checkbox" name="borclu" value="1" data-otomatik {{ 'checked' if borclu }}> Yalnızca borçlular</label><button>{{ ikon('ara') }} Ara</button></form>
+<section class="kutu tabloluk">
+{% if not liste %}{{ p.bos('Kayıt bulunamadı.', 'musteri') }}{% else %}
+<div class="tablo"><table><thead><tr><th>Müşteri</th><th>Telefon</th><th>Rota</th><th class="sag">Borç</th></tr></thead><tbody>
+  {% for m in liste %}<tr><td>{{ p.kisi(p.musteri_adi(m), url_for('musteri_detay', musteri_id=m.MusteriID), '#' ~ m.MusteriID ~ ' · ' ~ m.PostaKodu) }}</td>
+    <td>{{ m.Telefon or '-' }}</td><td>{{ m.RotaAdi or '-' }}</td><td class="sag {{ 'borclu' if m.Bakiye > 0 }}">{{ m.Bakiye|para }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}</section>
+{{ p.sayfalama(sayfa, liste[0].Toplam if liste else 0, SAYFA_BOYU) }}
+{% endblock %}

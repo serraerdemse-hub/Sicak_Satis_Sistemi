@@ -1,0 +1,10 @@
+{% extends "saha/taban.html" %}
+{% block baslik %}Araç stoğum{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Araç stoğum</h1>{% if stok %}<p><span class="plaka">{{ stok[0].Plaka }}</span> · {{ stok|length }} çeşit · {{ stok|sum(attribute='Miktar')|sayi }} adet</p>{% endif %}</div></div>
+{% if not stok %}<section class="kutu">{{ p.bos('Aracınızda stok kaydı yok.', 'kamyon') }}</section>{% else %}
+<div class="katalog">{% for s in stok %}
+  <article class="urun-karti {{ 'tukendi' if s.Miktar == 0 }}">{{ p.urun_gorseli(s) }}<span class="soluk kucuk">{{ s.Kategori|kategori }}</span><h3>{{ s.UrunAdi|urun_adi(s.UrunID) }}</h3>
+    <div class="alt"><span class="fiyat">{{ s.ListeFiyati|para }}</span>{% if s.Miktar == 0 %}<span class="etiket pasif">Tükendi</span>{% elif s.Miktar < AZ_STOK %}<span class="etiket uyari">{{ s.Miktar }} adet, azaldı</span>{% else %}<span class="kalin">{{ s.Miktar }} adet</span>{% endif %}</div></article>
+{% endfor %}</div>{% endif %}
+{% endblock %}

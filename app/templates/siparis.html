@@ -1,35 +1,18 @@
-{% extends "base.html" %}
+{% extends taban %}
+{% block baslik %}Sipariş #{{ siparis.SiparisID }}{% endblock %}
 {% block icerik %}
-<h1>Sipariş #{{ siparis.SiparisID }}</h1>
-<div class="kartlar">
-  <div class="kart"><span>Kaynak</span><strong>{{ 'Saha satışı' if siparis.SiparisKaynagi == 'Saha' else 'E-ticaret (Olist)' }}</strong></div>
-  <div class="kart"><span>Tarih</span><strong>{{ siparis.SiparisTarihi|tarih }}</strong></div>
-  <div class="kart"><span>Durum</span><strong>{{ SIPARIS_DURUMLARI.get(siparis.SiparisDurumu, siparis.SiparisDurumu) }}</strong></div>
-  <div class="kart"><span>Müşteri</span><strong><a href="{{ url_for('musteri_detay', musteri_id=siparis.MusteriID) }}">#{{ siparis.MusteriID }}</a></strong></div>
-</div>
-
-<table>
-  <thead><tr><th>Ürün</th><th>Kategori</th><th class="sag">Adet</th><th class="sag">Birim fiyat</th><th class="sag">Tutar</th><th class="sag">Kargo</th></tr></thead>
-  <tbody>
-    {% for k in kalemler %}
-    <tr>
-      <td>{{ k.UrunAdi or ('Ürün #' ~ k.UrunID) }}</td>
-      <td>{{ k.Kategori or '-' }}</td>
-      <td class="sag">{{ k.Miktar }}</td>
-      <td class="sag">{{ k.BirimFiyat|para }}</td>
-      <td class="sag">{{ k.SatirTutari|para }}</td>
-      <td class="sag">{{ k.KargoUcreti|para }}</td>
-    </tr>
-    {% endfor %}
-  </tbody>
-  <tfoot>
-    <tr><th colspan="4" class="sag">Sipariş toplamı</th><th class="sag" colspan="2">{{ siparis.SiparisToplami|para }}</th></tr>
-    {% if siparis.SiparisKaynagi == 'Saha' %}
-    <tr><th colspan="4" class="sag">Peşin tahsilat</th><th class="sag" colspan="2">{{ siparis.TahsilatToplami|para }}</th></tr>
-    <tr><th colspan="4" class="sag">Borca eklenen</th><th class="sag" colspan="2">{{ (siparis.SiparisToplami - siparis.TahsilatToplami)|para }}</th></tr>
-    {% else %}
-    <tr><th colspan="4" class="sag">Olist ödemeleri</th><th class="sag" colspan="2">{{ siparis.OdemeToplami|para }}</th></tr>
-    {% endif %}
-  </tfoot>
-</table>
+{% set saha = siparis.SiparisKaynagi == 'Saha' %}
+<div class="baslik"><div><h1>Sipariş #{{ siparis.SiparisID }}</h1><p>{{ siparis.SiparisTarihi|tarih }} · <span class="etiket {{ siparis.SiparisKaynagi }}">{{ 'Saha satışı' if saha else 'E-ticaret (Olist)' }}</span></p></div>
+  {% if saha %}<a class="dugme ikincil" href="{{ url_for('siparis_fisi', siparis_id=siparis.SiparisID) }}" target="_blank">{{ ikon('yazdir') }} Satış fişi</a>{% endif %}</div>
+<div class="izgara genis-dar">
+<section class="kutu tabloluk"><div class="tablo"><table><thead><tr><th>Ürün</th><th class="sag">Adet</th><th class="sag">Birim fiyat</th>{% if not saha %}<th class="sag">Kargo</th>{% endif %}<th class="sag">Tutar</th></tr></thead><tbody>
+  {% for k in kalemler %}<tr><td><div class="kisi">{{ p.urun_gorseli(k, True) }}<div><span class="kalin">{{ k.UrunAdi|urun_adi(k.UrunID) }}</span><small>{{ k.Kategori|kategori }}</small></div></div></td><td class="sag">{{ k.Miktar }}</td><td class="sag">{{ k.BirimFiyat|para }}</td>{% if not saha %}<td class="sag">{{ k.KargoUcreti|para }}</td>{% endif %}<td class="sag">{{ k.SatirTutari|para }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+<div class="dikey">
+  <section class="kutu"><header><h2>Tutar</h2></header><dl class="bilgi"><dt>Sipariş toplamı</dt><dd class="sag">{{ siparis.SiparisToplami|para }}</dd>
+    {% if saha %}<dt>Peşin tahsilat</dt><dd class="sag">{{ siparis.TahsilatToplami|para }}</dd><dt>Borca eklenen</dt><dd class="sag {{ 'borclu' if siparis.SiparisToplami > siparis.TahsilatToplami }}">{{ (siparis.SiparisToplami - siparis.TahsilatToplami)|para }}</dd>
+    {% else %}<dt>Olist ödemeleri</dt><dd class="sag">{{ siparis.OdemeToplami|para }}</dd>{% endif %}</dl></section>
+  <section class="kutu"><header><h2>Müşteri ve teslimat</h2></header><dl class="bilgi"><dt>Müşteri</dt><dd><a href="{{ url_for('musteri_detay', musteri_id=siparis.MusteriID) }}">{{ p.musteri_adi(siparis) }}</a></dd><dt>Telefon</dt><dd>{{ siparis.MusteriTelefon or '-' }}</dd><dt>Durum</dt><dd>{{ SIPARIS_DURUMLARI.get(siparis.SiparisDurumu, siparis.SiparisDurumu) }}</dd>
+    {% if saha %}<dt>Temsilci</dt><dd>{{ siparis.Temsilci or '-' }}</dd><dt>Araç</dt><dd>{% if siparis.Plaka %}<span class="plaka">{{ siparis.Plaka }}</span>{% else %}-{% endif %}</dd>{% endif %}</dl></section>
+</div></div>
 {% endblock %}

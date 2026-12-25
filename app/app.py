@@ -1,5 +1,8 @@
 """Sicak Satis Sistemi - web uygulamasi.
 
+Bu dosya: giris, temsilcinin saha sayfalari ve iki rolun ortak kullandigi kartlar
+(musteri, siparis, talep). Yonetim paneli yonetim.py dosyasindadir (/yonetim).
+
 Calistirma:
     pip install -r requirements.txt
     python app.py
@@ -7,9 +10,10 @@ Tarayicida: http://127.0.0.1:5000  (demo kullanicilar icin README'ye bakin)
 """
 
 import os
-from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
-from functools import wraps
+import secrets
+import time
+from datetime import date
+from decimal import Decimal
 
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 
@@ -20,134 +24,103 @@ try:
 except ImportError:  # python-dotenv kurulu degilse ortam degiskenleri kullanilir
     pass
 
+import ortak
 import veri
+from ortak import (SAYFA_BOYU, TAHSILAT_TURLERI, TALEP_DURUMLARI, TALEP_TURLERI, ZIYARET_SONUCLARI, giris_gerekli,
+                   metin_alani, musteri_yetkisi, ondalik, para_bicimi, sayfa_no, tarih_araligi, tarih_parametresi,
+                   temsilci_gerekli, yonetici_mi)
+from yonetim import yonetim
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SICAKSATIS_GIZLI_ANAHTAR", "gelistirme-icin-gizli-anahtar")
-
-ZIYARET_SONUCLARI = {
-    "SatisYapildi": "Satış yapıldı",
-    "SatisYok": "Satış yok",
-    "MusteriYok": "Yetkili yok",
-    "Kapali": "Kapalı",
-}
-TAHSILAT_TURLERI = {"Nakit": "Nakit", "KrediKarti": "Kredi kartı", "Havale": "Havale"}
-TALEP_TURLERI = {"Istek": "İstek", "Sikayet": "Şikâyet", "Oneri": "Öneri", "UrunTalebi": "Ürün talebi"}
-TALEP_DURUMLARI = {"Acik": "Açık", "Inceleniyor": "İnceleniyor", "Cozuldu": "Çözüldü", "Reddedildi": "Reddedildi"}
-SIPARIS_DURUMLARI = {
-    "delivered": "Teslim edildi", "shipped": "Kargoda", "canceled": "İptal", "unavailable": "Stokta yok",
-    "invoiced": "Faturalandı", "processing": "Hazırlanıyor", "created": "Oluşturuldu", "approved": "Onaylandı",
-}
 
 
-# ---------------------------------------------------------------- yardimcilar
-
-@app.template_filter("para")
-def para_bicimi(deger):
-    """1234.5 -> 'R$ 1.234,50' (Olist fiyatlari Brezilya reali cinsindendir)."""
-    if deger is None:
-        deger = 0
-    metin = f"{Decimal(deger):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"R$ {metin}"
-
-
-@app.template_filter("tarih")
-def tarih_bicimi(deger, saat=True):
-    if not deger:
-        return "-"
-    if isinstance(deger, datetime):
-        return deger.strftime("%d.%m.%Y %H:%M" if saat else "%d.%m.%Y")
-    return deger.strftime("%d.%m.%Y")
+def gizli_anahtar():
+    """Oturum cerezini imzalayan anahtar. Herkesin bildigi ornek deger asla kullanilmaz."""
+    anahtar = os.environ.get("SICAKSATIS_GIZLI_ANAHTAR", "").strip()
+    if len(anahtar) >= 16 and not anahtar.startswith("buraya-"):
+        return anahtar
+    print("UYARI: .env dosyasinda SICAKSATIS_GIZLI_ANAHTAR tanimli degil. Gecici bir anahtar uretildi; "
+          "uygulama her yeniden basladiginda oturumlar kapanir.")
+    return secrets.token_hex(32)
 
 
-@app.context_processor
-def sablon_degiskenleri():
-    return {
-        "kullanici": session.get("kullanici"),
-        "ZIYARET_SONUCLARI": ZIYARET_SONUCLARI,
-        "TAHSILAT_TURLERI": TAHSILAT_TURLERI,
-        "TALEP_TURLERI": TALEP_TURLERI,
-        "TALEP_DURUMLARI": TALEP_DURUMLARI,
-        "SIPARIS_DURUMLARI": SIPARIS_DURUMLARI,
-    }
+app.secret_key = gizli_anahtar()
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    MAX_CONTENT_LENGTH=6 * 1024 * 1024,   # 5 MB resim + form alanlari
+    CSRF_AKTIF=True,
+)
+ortak.kaydol(app)
+app.register_blueprint(yonetim)
 
 
-def giris_gerekli(fonksiyon):
-    @wraps(fonksiyon)
-    def sarmalayici(*args, **kwargs):
+@app.before_request
+def csrf_kontrolu():
+    if request.method == "POST" and app.config["CSRF_AKTIF"] and not ortak.csrf_gecerli_mi():
+        flash("Oturumunuz yenilendi, lütfen işlemi tekrar deneyin.", "hata")
         if "kullanici" not in session:
-            return redirect(url_for("giris", sonra=request.path))
-        return fonksiyon(*args, **kwargs)
-
-    return sarmalayici
+            return redirect(url_for("giris"))
+        return render_template("hata.html", mesaj="Güvenlik doğrulaması geçersiz. Sayfayı yenileyip tekrar deneyin."), 400
 
 
-def yonetici_gerekli(fonksiyon):
-    @wraps(fonksiyon)
-    @giris_gerekli
-    def sarmalayici(*args, **kwargs):
-        if session["kullanici"]["Rol"] != "Yonetici":
-            abort(403)
-        return fonksiyon(*args, **kwargs)
-
-    return sarmalayici
-
-
-def yonetici_mi():
-    return session.get("kullanici", {}).get("Rol") == "Yonetici"
-
-
-def aktif_temsilci_id():
-    """Temsilci kendi kimligini kullanir; yonetici ?temsilci= ile secer."""
-    kullanici = session["kullanici"]
-    if kullanici["Rol"] == "SatisTemsilcisi":
-        return kullanici["SatisTemsilciID"]
-    secilen = request.args.get("temsilci", type=int)
-    if secilen:
-        return secilen
-    liste = veri.temsilciler()
-    return liste[0]["SatisTemsilciID"] if liste else None
-
-
-def tarih_parametresi(ad="tarih"):
-    metin = request.args.get(ad)
-    try:
-        return datetime.strptime(metin, "%Y-%m-%d").date() if metin else date.today()
-    except ValueError:
-        return date.today()
-
-
-def ondalik(metin, varsayilan=Decimal("0")):
-    try:
-        deger = Decimal((metin or "").replace(",", ".").strip() or "0")
-    except InvalidOperation:
-        return None
-    return deger if deger >= 0 else None
+@app.after_request
+def guvenlik_basliklari(yanit):
+    yanit.headers.setdefault("X-Content-Type-Options", "nosniff")
+    yanit.headers.setdefault("X-Frame-Options", "DENY")
+    yanit.headers.setdefault("Referrer-Policy", "same-origin")
+    return yanit
 
 
 # ---------------------------------------------------------------- giris
 
+DENEME_SINIRI, DENEME_SURESI = 5, 300   # 5 dakikada 5 hatali deneme
+_hatali_girisler = {}                   # (ip, kullanici adi) -> hatali deneme zamanlari
+
+
+def _son_denemeler(anahtar):
+    simdi = time.monotonic()
+    zamanlar = [z for z in _hatali_girisler.get(anahtar, []) if simdi - z < DENEME_SURESI]
+    if zamanlar:
+        _hatali_girisler[anahtar] = zamanlar
+    else:
+        _hatali_girisler.pop(anahtar, None)
+    return zamanlar
+
+
 @app.route("/")
 def ana_sayfa():
-    return redirect(url_for("panel" if "kullanici" in session else "giris"))
+    if "kullanici" not in session:
+        return redirect(url_for("giris"))
+    return redirect(url_for("yonetim.panel" if yonetici_mi() else "panel"))
 
 
 @app.route("/giris", methods=["GET", "POST"])
 def giris():
     if request.method == "POST":
+        kullanici_adi = request.form.get("kullanici_adi", "").strip()[:50]
+        anahtar = (request.remote_addr, kullanici_adi.lower())
+        if len(_son_denemeler(anahtar)) >= DENEME_SINIRI:
+            flash("Çok fazla hatalı deneme yapıldı. 5 dakika sonra tekrar deneyin.", "hata")
+            return render_template("giris.html"), 429
         try:
-            sonuc = veri.giris(request.form.get("kullanici_adi", "").strip(), request.form.get("sifre", ""))
+            sonuc = veri.giris(kullanici_adi, request.form.get("sifre", ""))
         except veri.VeriHatasi as hata:
             flash(f"Veritabanına bağlanılamadı: {hata}", "hata")
             return render_template("giris.html"), 503
         if not sonuc:
+            if len(_hatali_girisler) > 10000:
+                _hatali_girisler.clear()
+            _hatali_girisler.setdefault(anahtar, []).append(time.monotonic())
             flash("Kullanıcı adı veya şifre hatalı.", "hata")
             return render_template("giris.html"), 401
+        _hatali_girisler.pop(anahtar, None)
         session.clear()
         session["kullanici"] = sonuc
         flash(f"Hoş geldin, {sonuc['AdSoyad']}.", "bilgi")
-        sonra = request.args.get("sonra")
-        return redirect(sonra if sonra and sonra.startswith("/") and not sonra.startswith("//") else url_for("panel"))
+        sonra = request.args.get("sonra", "")
+        ic_adres = sonra.startswith("/") and not sonra.startswith("//") and "\\" not in sonra
+        return redirect(sonra if ic_adres else url_for("ana_sayfa"))
     return render_template("giris.html")
 
 
@@ -157,22 +130,33 @@ def cikis():
     return redirect(url_for("giris"))
 
 
-# ---------------------------------------------------------------- panel ve rota
+# ---------------------------------------------------------------- temsilci: ana sayfa ve rota
 
 @app.route("/panel")
-@giris_gerekli
+@temsilci_gerekli
 def panel():
-    tarih = tarih_parametresi()
-    temsilci_id = aktif_temsilci_id()
-    duraklar = veri.gunluk_rota(temsilci_id, tarih) if temsilci_id else []
+    temsilci_id = session["kullanici"]["SatisTemsilciID"]
+    duraklar = veri.gunluk_rota(temsilci_id, date.today())
     return render_template(
-        "panel.html",
-        tarih=tarih,
-        temsilci_id=temsilci_id,
-        temsilciler=veri.temsilciler() if yonetici_mi() else [],
+        "saha/panel.html",
+        ozet=veri.temsilci_ozeti(temsilci_id),
         duraklar=duraklar,
         ziyaret_edilen=sum(1 for d in duraklar if d["ZiyaretID"]),
-        ozet=veri.gunluk_ozet(tarih) if yonetici_mi() else None,
+        siradaki=next((d for d in duraklar if not d["ZiyaretID"]), None),
+        bugun=date.today(),
+    )
+
+
+@app.route("/rota")
+@temsilci_gerekli
+def rota():
+    tarih = tarih_parametresi()
+    duraklar = veri.gunluk_rota(session["kullanici"]["SatisTemsilciID"], tarih)
+    return render_template(
+        "saha/rota.html",
+        tarih=tarih,
+        duraklar=duraklar,
+        ziyaret_edilen=sum(1 for d in duraklar if d["ZiyaretID"]),
         bugun_mu=(tarih == date.today()),
     )
 
@@ -181,9 +165,9 @@ def panel():
 @giris_gerekli
 def ziyaret():
     kullanici = session["kullanici"]
-    if kullanici["Rol"] != "SatisTemsilcisi":
+    if yonetici_mi():
         flash("Ziyaret ve satış kaydını yalnızca satış temsilcileri yapabilir.", "hata")
-        return redirect(url_for("panel"))
+        return redirect(url_for("yonetim.panel"))
 
     temsilci_id = kullanici["SatisTemsilciID"]
     musteri_id = request.values.get("musteri", type=int)
@@ -194,14 +178,25 @@ def ziyaret():
         if not durak or durak["SatisTemsilciID"] != temsilci_id:
             abort(404)
         musteri_id = durak["MusteriID"]
+        if veri.durak_bugun_ziyaret_edildi_mi(durak_id):
+            flash("Bu durak bugün zaten ziyaret edildi.", "bilgi")
+            return redirect(url_for("rota"))
+    elif musteri_id:
+        musteri_yetkisi(musteri_id)
 
     musteri = veri.musteri(musteri_id) if musteri_id else None
     if not musteri:
         abort(404)
 
-    stok = veri.arac_stok(temsilci_id)
+    stok = [s for s in veri.arac_stok(temsilci_id) if s["AktifMi"] and s["ListeFiyati"]]
 
     if request.method == "POST":
+        # Hatada form, girilen degerler korunarak yeniden gosterilir
+        def tekrar(mesaj):
+            flash(mesaj, "hata")
+            return render_template("saha/ziyaret.html", musteri=musteri, durak_id=durak_id, stok=stok,
+                                   form=request.form), 400
+
         kalemler = []
         stok_sozluk = {s["UrunID"]: s for s in stok}
         for anahtar, deger in request.form.items():
@@ -210,65 +205,104 @@ def ziyaret():
                     adet = int(deger)
                     urun_id = int(anahtar[5:])
                 except ValueError:
-                    flash("Adetler tam sayı olmalı.", "hata")
-                    return redirect(request.full_path)
+                    return tekrar("Adetler tam sayı olmalı.")
+                if adet < 0:
+                    return tekrar("Adet eksi olamaz.")
                 if adet > 0 and urun_id in stok_sozluk:
                     kalemler.append({"UrunID": urun_id, "Miktar": adet})
 
-        sonuc = request.form.get("sonuc", "SatisYok")
-        if sonuc not in ZIYARET_SONUCLARI or (sonuc == "SatisYapildi" and not kalemler):
-            flash("Satış yapıldı seçildiyse en az bir ürün girilmeli.", "hata")
-            return redirect(request.full_path)
+        sonuc = request.form.get("sonuc", "")
+        if sonuc not in ZIYARET_SONUCLARI:
+            return tekrar("Ziyaret sonucunu seçin.")
+        if sonuc == "SatisYapildi" and not kalemler:
+            return tekrar("Satış yapıldı seçildiyse en az bir ürün girilmeli.")
+        if sonuc != "SatisYapildi" and kalemler:
+            return tekrar(f"Sepette ürün var ama sonuç \"{ZIYARET_SONUCLARI[sonuc]}\" seçili. "
+                          "Satış için \"Satış yapıldı\" seçin veya sepeti boşaltın.")
 
-        tahsilat = ondalik(request.form.get("tahsilat_tutari"))
+        tahsilat_tutari = ondalik(request.form.get("tahsilat_tutari"))
         tahsilat_turu = request.form.get("tahsilat_turu") or None
-        if tahsilat is None:
-            flash("Tahsilat tutarı geçerli bir sayı olmalı.", "hata")
-            return redirect(request.full_path)
-        if tahsilat > 0 and tahsilat_turu not in TAHSILAT_TURLERI:
-            flash("Tahsilat türünü seçin.", "hata")
-            return redirect(request.full_path)
+        if not kalemler:
+            tahsilat_tutari, tahsilat_turu = Decimal("0"), None
+        if tahsilat_tutari is None:
+            return tekrar("Tahsilat tutarı geçersiz. Örnek: 1.234,50")
+        if tahsilat_tutari > 0 and tahsilat_turu not in TAHSILAT_TURLERI:
+            return tekrar("Tahsilat türünü seçin.")
 
         try:
             _, siparis_id = veri.ziyaret_ve_satis(
                 temsilci_id=temsilci_id,
                 musteri_id=musteri["MusteriID"],
                 sonuc=sonuc,
-                notlar=request.form.get("notlar", "").strip(),
+                notlar=(request.form.get("notlar") or "").strip()[:500],
                 durak_id=durak_id,
                 kalemler=kalemler,
-                tahsilat_tutari=tahsilat if kalemler else Decimal("0"),
-                tahsilat_turu=tahsilat_turu if kalemler and tahsilat > 0 else None,
+                tahsilat_tutari=tahsilat_tutari,
+                tahsilat_turu=tahsilat_turu if tahsilat_tutari > 0 else None,
                 kullanici_id=kullanici["KullaniciID"],
             )
         except veri.VeriHatasi as hata:
-            flash(f"Kaydedilemedi: {hata}", "hata")
-            return redirect(request.full_path)
+            return tekrar(f"Kaydedilemedi: {hata}")
 
         if siparis_id:
             flash(f"Satış kaydedildi (sipariş #{siparis_id}). Araç stoğu güncellendi.", "basari")
             return redirect(url_for("siparis_detay", siparis_id=siparis_id))
         flash("Ziyaret kaydedildi.", "basari")
-        return redirect(url_for("panel"))
+        return redirect(url_for("rota"))
 
-    return render_template("ziyaret.html", musteri=musteri, durak_id=durak_id, stok=stok)
+    return render_template("saha/ziyaret.html", musteri=musteri, durak_id=durak_id, stok=stok, form={})
 
 
-# ---------------------------------------------------------------- musteriler
+# ---------------------------------------------------------------- temsilci: listeler
 
 @app.route("/musteriler")
-@giris_gerekli
+@temsilci_gerekli
 def musteriler():
-    arama = request.args.get("q", "").strip()
-    sayfa = max(request.args.get("sayfa", 1, type=int), 1)
-    temsilci_id = None if yonetici_mi() else session["kullanici"]["SatisTemsilciID"]
-    liste = veri.musteriler(arama or None, sayfa, temsilci_id)
-    return render_template("musteriler.html", liste=liste, arama=arama, sayfa=sayfa)
+    arama = request.args.get("q", "").strip()[:100]
+    borclu = request.args.get("borclu") == "1"
+    sayfa = sayfa_no()
+    liste = veri.musteriler(arama or None, sayfa, session["kullanici"]["SatisTemsilciID"], SAYFA_BOYU, borclu)
+    return render_template("saha/musteriler.html", liste=liste, arama=arama, borclu=borclu, sayfa=sayfa)
 
+
+@app.route("/satislarim")
+@temsilci_gerekli
+def satislarim():
+    bas, son = tarih_araligi()
+    sayfa = sayfa_no()
+    return render_template("saha/satislarim.html", bas=bas, son=son, sayfa=sayfa,
+                           liste=veri.satislar(bas, son, session["kullanici"]["SatisTemsilciID"], sayfa=sayfa))
+
+
+@app.route("/stok")
+@temsilci_gerekli
+def stok():
+    return render_template("saha/stok.html", stok=veri.arac_stok(session["kullanici"]["SatisTemsilciID"]))
+
+
+@app.route("/gun-sonu")
+@temsilci_gerekli
+def gun_sonu():
+    tarih = tarih_parametresi()
+    return render_template("saha/gun_sonu.html", tarih=tarih,
+                           rapor=veri.gunluk_rapor(session["kullanici"]["SatisTemsilciID"], tarih))
+
+
+@app.route("/talepler")
+@temsilci_gerekli
+def talepler():
+    durum = request.args.get("durum")
+    durum = durum if durum in TALEP_DURUMLARI else None
+    return render_template("saha/talepler.html", durum=durum,
+                           liste=veri.talepler(durum, session["kullanici"]["SatisTemsilciID"]))
+
+
+# ---------------------------------------------------------------- iki rolun ortak kartlari
 
 @app.route("/musteri/<int:musteri_id>")
 @giris_gerekli
 def musteri_detay(musteri_id):
+    musteri_yetkisi(musteri_id)
     musteri = veri.musteri(musteri_id)
     if not musteri:
         abort(404)
@@ -285,15 +319,15 @@ def musteri_detay(musteri_id):
 @app.route("/musteri/<int:musteri_id>/tahsilat", methods=["POST"])
 @giris_gerekli
 def tahsilat(musteri_id):
-    kullanici = session["kullanici"]
+    musteri_yetkisi(musteri_id)
     tutar = ondalik(request.form.get("tutar"))
     tur = request.form.get("tur")
     if not tutar or tur not in TAHSILAT_TURLERI:
-        flash("Geçerli bir tutar ve tahsilat türü girin.", "hata")
+        flash("Geçerli bir tutar (örnek: 1.234,50) ve tahsilat türü girin.", "hata")
     else:
         try:
-            veri.tahsilat_yap(musteri_id, kullanici.get("SatisTemsilciID"), tutar, tur,
-                              request.form.get("aciklama", "").strip())
+            veri.tahsilat_yap(musteri_id, session["kullanici"].get("SatisTemsilciID"), tutar, tur,
+                              metin_alani("aciklama", 200))
             flash(f"{para_bicimi(tutar)} tahsil edildi.", "basari")
         except veri.VeriHatasi as hata:
             flash(f"Tahsilat yapılamadı: {hata}", "hata")
@@ -303,8 +337,9 @@ def tahsilat(musteri_id):
 @app.route("/musteri/<int:musteri_id>/talep", methods=["POST"])
 @giris_gerekli
 def talep_ekle(musteri_id):
+    musteri_yetkisi(musteri_id)
     tur = request.form.get("tur")
-    aciklama = request.form.get("aciklama", "").strip()
+    aciklama = metin_alani("aciklama", 1000)
     if tur not in TALEP_TURLERI or not aciklama:
         flash("Talep türü ve açıklama zorunlu.", "hata")
     else:
@@ -316,105 +351,42 @@ def talep_ekle(musteri_id):
     return redirect(url_for("musteri_detay", musteri_id=musteri_id))
 
 
-@app.route("/siparis/<int:siparis_id>")
-@giris_gerekli
-def siparis_detay(siparis_id):
+def _yetkili_siparis(siparis_id):
     siparis = veri.siparis(siparis_id)
     if not siparis:
         abort(404)
-    return render_template("siparis.html", siparis=siparis, kalemler=veri.siparis_kalemleri(siparis_id))
+    if siparis["SatisTemsilciID"] is None or siparis["SatisTemsilciID"] != session["kullanici"]["SatisTemsilciID"]:
+        musteri_yetkisi(siparis["MusteriID"])
+    return siparis
 
 
-# ---------------------------------------------------------------- stok
-
-@app.route("/stok")
+@app.route("/siparis/<int:siparis_id>")
 @giris_gerekli
-def stok():
-    if yonetici_mi():
-        return render_template(
-            "stok_yonetici.html",
-            depo=veri.depo_stok(),
-            araclar=veri.araclar(),
-            arac_ozet=veri.tum_arac_stoklari(),
-        )
-    return render_template("stok.html", stok=veri.arac_stok(session["kullanici"]["SatisTemsilciID"]))
+def siparis_detay(siparis_id):
+    return render_template("siparis.html", siparis=_yetkili_siparis(siparis_id),
+                           kalemler=veri.siparis_kalemleri(siparis_id))
 
 
-@app.route("/stok/yukle", methods=["POST"])
-@yonetici_gerekli
-def stok_yukle():
-    try:
-        arac_id = int(request.form["arac"])
-        urun_id = int(request.form["urun"])
-        miktar = int(request.form["miktar"])
-    except (KeyError, ValueError):
-        flash("Araç, ürün ve miktar seçin.", "hata")
-        return redirect(url_for("stok"))
-    try:
-        veri.araca_yukle(arac_id, urun_id, miktar, session["kullanici"]["KullaniciID"])
-        flash("Araca yükleme yapıldı.", "basari")
-    except veri.VeriHatasi as hata:
-        flash(f"Yükleme yapılamadı: {hata}", "hata")
-    return redirect(url_for("stok"))
-
-
-@app.route("/stok/giris", methods=["POST"])
-@yonetici_gerekli
-def stok_giris():
-    try:
-        depo_id = int(request.form["depo"])
-        urun_id = int(request.form["urun"])
-        miktar = int(request.form["miktar"])
-    except (KeyError, ValueError):
-        flash("Ürün ve miktar girin.", "hata")
-        return redirect(url_for("stok"))
-    try:
-        veri.depoya_giris(depo_id, urun_id, miktar, session["kullanici"]["KullaniciID"])
-        flash("Depoya stok girişi yapıldı.", "basari")
-    except veri.VeriHatasi as hata:
-        flash(f"Stok girişi yapılamadı: {hata}", "hata")
-    return redirect(url_for("stok"))
-
-
-# ---------------------------------------------------------------- raporlar ve talepler
-
-@app.route("/raporlar")
+@app.route("/siparis/<int:siparis_id>/fis")
 @giris_gerekli
-def raporlar():
-    tarih = tarih_parametresi()
-    temsilci_id = aktif_temsilci_id()
-    return render_template(
-        "raporlar.html",
-        tarih=tarih,
-        temsilci_id=temsilci_id,
-        temsilciler=veri.temsilciler() if yonetici_mi() else [],
-        performans=veri.temsilci_performans() if yonetici_mi() else [],
-        rapor=veri.gunluk_rapor(temsilci_id, tarih) if temsilci_id else None,
-    )
+def siparis_fisi(siparis_id):
+    """Yazdirilabilir satis fisi (80 mm yaziciya da uygun)."""
+    return render_template("fis.html", siparis=_yetkili_siparis(siparis_id),
+                           kalemler=veri.siparis_kalemleri(siparis_id))
 
 
-@app.route("/talepler")
+@app.route("/talep/<int:talep_id>")
 @giris_gerekli
-def talepler():
-    durum = request.args.get("durum") or None
-    if durum not in TALEP_DURUMLARI:
-        durum = None
-    temsilci_id = None if yonetici_mi() else session["kullanici"]["SatisTemsilciID"]
-    return render_template("talepler.html", liste=veri.talepler(durum, temsilci_id), durum=durum)
+def talep_detay(talep_id):
+    talep = veri.talep(talep_id)
+    if not talep:
+        abort(404)
+    if talep["SatisTemsilciID"] is None or talep["SatisTemsilciID"] != session["kullanici"]["SatisTemsilciID"]:
+        musteri_yetkisi(talep["MusteriID"])
+    return render_template("talep.html", talep=talep, musteri=veri.musteri(talep["MusteriID"]))
 
 
-@app.route("/talepler/<int:talep_id>/durum", methods=["POST"])
-@yonetici_gerekli
-def talep_durum(talep_id):
-    durum = request.form.get("durum")
-    if durum in TALEP_DURUMLARI:
-        try:
-            veri.talep_durum_guncelle(talep_id, durum)
-            flash(f"Talep #{talep_id}: {TALEP_DURUMLARI[durum]}", "basari")
-        except veri.VeriHatasi as hata:
-            flash(f"Güncellenemedi: {hata}", "hata")
-    return redirect(url_for("talepler", durum=request.args.get("durum")))
-
+# ---------------------------------------------------------------- hatalar
 
 @app.errorhandler(veri.VeriHatasi)
 def veritabani_hatasi(hata):
@@ -431,5 +403,10 @@ def bulunamadi(_):
     return render_template("hata.html", mesaj="Aradığınız kayıt bulunamadı."), 404
 
 
+@app.errorhandler(413)
+def cok_buyuk(_):
+    return render_template("hata.html", mesaj="Gönderilen dosya çok büyük. Resim en fazla 5 MB olabilir."), 413
+
+
 if __name__ == "__main__":
-    app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
+    app.run(port=int(os.environ.get("PORT") or 5000), debug=os.environ.get("FLASK_DEBUG") == "1")

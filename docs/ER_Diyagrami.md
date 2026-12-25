@@ -57,6 +57,8 @@ erDiagram
     Musteriler {
         int MusteriID PK
         varchar OlistMusteriUniqueID UK "filtreli UNIQUE"
+        nvarchar AdSoyad "simule"
+        varchar Telefon "simule"
         nvarchar Sehir
         nvarchar Mahalle
         nvarchar Eyalet
@@ -97,6 +99,8 @@ erDiagram
         int KategoriID FK
         nvarchar UrunAdi
         decimal ListeFiyati
+        varchar ResimDosyasi
+        nvarchar ResimKaynagi "sahibi ve lisansi"
         int AgirlikGram
     }
     Kategoriler {
@@ -132,18 +136,24 @@ erDiagram
         varbinary SifreTuzu
         nvarchar AdSoyad
         varchar Rol "Yonetici / SatisTemsilcisi"
+        nvarchar Eposta
+        datetime2 SonGirisTarihi
     }
     SatisTemsilcileri {
         int SatisTemsilciID PK
         int KullaniciID FK, UK
         varchar Telefon
         nvarchar Bolge
+        decimal AylikHedef
     }
     Araclar {
         int AracID PK
         varchar Plaka UK
         int SatisTemsilciID FK "filtreli UNIQUE"
         int BagliDepoID FK
+        nvarchar Marka
+        nvarchar Model
+        smallint ModelYili
     }
     Depolar {
         int DepoID PK
@@ -198,6 +208,7 @@ erDiagram
         varchar TalepTuru
         varchar Durum
         datetime2 CozumTarihi "trigger doldurur"
+        nvarchar YoneticiNotu
     }
 
     Kullanicilar ||--o| SatisTemsilcileri : ""

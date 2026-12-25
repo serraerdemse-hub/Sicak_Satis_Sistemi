@@ -1,0 +1,37 @@
+{% extends "iskelet.html" %}
+{% import "parcalar.html" as p with context %}
+{% set gruplar = [
+  ('Genel', [('panel', 'Kontrol paneli', 'panel'), ('rotalar', 'Günlük rotalar', 'rota'), ('raporlar', 'Raporlar', 'grafik')]),
+  ('Satış', [('satislar', 'Satışlar', 'sepet'), ('tahsilatlar', 'Tahsilatlar', 'para'), ('musteriler', 'Müşteriler', 'musteri'), ('talepler', 'Müşteri talepleri', 'mesaj')]),
+  ('Ürün ve stok', [('urunler', 'Ürünler ve resimler', 'kutu'), ('stok', 'Stok işlemleri', 'yukle'), ('stok_hareketleri', 'Stok hareketleri', 'hareket')]),
+  ('Ekip', [('kullanicilar', 'Kullanıcılar', 'kullanici'), ('araclar', 'Araçlar', 'kamyon')]),
+] %}
+{% set etkin = {'yonetim.kullanici_detay': 'yonetim.kullanicilar', 'yonetim.kullanici_duzenle': 'yonetim.kullanicilar',
+                'yonetim.kullanici_yeni': 'yonetim.kullanicilar', 'yonetim.arac_detay': 'yonetim.araclar',
+                'yonetim.urun_detay': 'yonetim.urunler', 'yonetim.urun_resmi': 'yonetim.urunler',
+                'yonetim.musteri_duzenle': 'yonetim.musteriler', 'musteri_detay': 'yonetim.musteriler',
+                'siparis_detay': 'yonetim.satislar', 'talep_detay': 'yonetim.talepler'}.get(request.endpoint, request.endpoint) %}
+{% block govde %}
+<div class="yonetim">
+  <aside class="yan">
+    <a class="marka" href="{{ url_for('yonetim.panel') }}"><span>{{ ikon('kamyon', 22) }}</span><span>Sıcak Satış<small>Yönetim paneli</small></span></a>
+    <nav aria-label="Yönetim menüsü">
+    {% for grup, bagler in gruplar %}
+      <h2>{{ grup }}</h2>
+      {% for uc, ad, simge in bagler %}
+      <a class="bag {{ 'aktif' if etkin == 'yonetim.' ~ uc }}" href="{{ url_for('yonetim.' ~ uc) }}">{{ ikon(simge) }} {{ ad }}{% if uc == 'talepler' and acik_talep %}<span class="sayac" title="Bekleyen talep">{{ acik_talep }}</span>{% endif %}</a>
+      {% endfor %}
+    {% endfor %}
+    </nav>
+  </aside>
+  <div>
+    <header class="ust">
+      <button type="button" class="menu-dugmesi ikincil" aria-label="Menüyü aç" aria-expanded="false">{{ ikon('menu') }}</button>
+      <form class="arama" action="{{ url_for('yonetim.musteriler') }}"><input type="search" name="q" placeholder="Müşteri ara: ad, telefon, numara" aria-label="Müşteri ara"></form>
+      <div class="kim"><span class="avatar" aria-hidden="true">{{ kullanici.AdSoyad|bas_harfler }}</span><div>{{ kullanici.AdSoyad }}<small>Yönetici</small></div>
+        <a class="dugme ikincil ufak" href="{{ url_for('cikis') }}">{{ ikon('cikis', 18) }} Çıkış</a></div>
+    </header>
+    <main class="icerik">{{ p.mesajlar() }}{% block icerik %}{% endblock %}</main>
+  </div>
+</div>
+{% endblock %}

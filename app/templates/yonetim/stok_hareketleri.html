@@ -1,0 +1,9 @@
+{% extends "yonetim/taban.html" %}
+{% block baslik %}Stok hareketleri{% endblock %}
+{% block icerik %}
+<div class="baslik"><div><h1>Stok hareketleri</h1><p>{{ (liste[0].Toplam if liste else 0)|sayi }} hareket{% if urun_id %} · Ürün #{{ urun_id }} <a href="{{ url_for('yonetim.stok_hareketleri') }}">Süzgeci kaldır</a>{% endif %}</p></div></div>
+<form class="suzgec">{% if urun_id %}<input type="hidden" name="urun" value="{{ urun_id }}">{% endif %}<label>Hareket türü<select name="tur" data-otomatik><option value="">Tümü</option>{% for k, v in HAREKET_TURLERI.items() %}<option value="{{ k }}" {{ 'selected' if tur == k }}>{{ v }}</option>{% endfor %}</select></label><label>Araç<select name="arac" data-otomatik><option value="">Tümü</option>{% for a in araclar %}<option value="{{ a.AracID }}" {{ 'selected' if arac_id == a.AracID }}>{{ a.Plaka }}</option>{% endfor %}</select></label></form>
+<section class="kutu tabloluk">{% if not liste %}{{ p.bos('Hareket yok.', 'hareket') }}{% else %}<div class="tablo"><table><thead><tr><th>Tarih</th><th>Tür</th><th>Ürün</th><th>Konum</th><th>Kullanıcı</th><th>Sipariş</th><th class="sag">Miktar</th></tr></thead><tbody>
+{% for h in liste %}<tr><td>{{ h.HareketTarihi|tarih }}</td><td>{{ HAREKET_TURLERI[h.HareketTuru] }}</td><td><a href="{{ url_for('yonetim.urun_detay', urun_id=h.UrunID) }}">{{ h.UrunAdi|urun_adi(h.UrunID) }}</a></td><td>{% if h.Plaka %}<span class="plaka">{{ h.Plaka }}</span>{% else %}{{ h.DepoAdi }}{% endif %}</td><td>{{ h.Kullanici or '-' }}</td><td>{% if h.SiparisID %}<a href="{{ url_for('siparis_detay', siparis_id=h.SiparisID) }}">#{{ h.SiparisID }}</a>{% else %}-{% endif %}</td><td class="sag kalin">{{ '%+d'|format(h.Miktar) }}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}</section>{{ p.sayfalama(sayfa, liste[0].Toplam if liste else 0, 50) }}
+{% endblock %}

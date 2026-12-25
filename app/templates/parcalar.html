@@ -1,0 +1,96 @@
+{# Tekrar kullanilan sablon parcalari #}
+
+{% macro mesajlar() %}
+  {% for tur, mesaj in get_flashed_messages(with_categories=true) %}
+  <div class="mesaj {{ tur }}" role="{{ 'alert' if tur == 'hata' else 'status' }}">
+    {{ ikon({'basari': 'tik', 'hata': 'uyari'}.get(tur, 'mesaj')) }}<span>{{ mesaj }}</span>
+  </div>
+  {% endfor %}
+{% endmacro %}
+
+{% macro urun_gorseli(u, mini=False) %}
+  {%- if u.ResimDosyasi -%}
+  <img class="urun-gorsel{{ ' mini' if mini }}" src="{{ url_for('static', filename='urun_resimleri/' ~ u.ResimDosyasi) }}" alt="{{ '' if mini else u.UrunAdi|urun_adi(u.UrunID) }}" loading="lazy">
+  {%- else -%}
+  <div class="urun-gorsel{{ ' mini' if mini }}">{{ ikon(u.Kategori|kategori_ikonu, 40) }}</div>
+  {%- endif -%}
+{% endmacro %}
+
+{% macro kisi(ad, adres=None, alt=None) %}
+  <div class="kisi">
+    <span class="avatar" aria-hidden="true">{{ ad|bas_harfler }}</span>
+    <div>{% if adres %}<a href="{{ adres }}">{{ ad }}</a>{% else %}<span class="kalin">{{ ad }}</span>{% endif %}
+      {% if alt %}<small class="soluk" style="display:block">{{ alt }}</small>{% endif %}</div>
+  </div>
+{% endmacro %}
+
+{% macro musteri_adi(k) %}{{ k.MusteriAdi or k.AdSoyad or ('Müşteri #' ~ k.MusteriID) }}{% endmacro %}
+
+{% macro talep_etiketi(durum) %}<span class="etiket {{ durum }}">{{ TALEP_DURUMLARI[durum] }}</span>{% endmacro %}
+{% macro ziyaret_etiketi(sonuc) %}<span class="etiket {{ sonuc }}">{{ ZIYARET_SONUCLARI[sonuc] }}</span>{% endmacro %}
+
+{% macro bos(metin, simge='kutu') %}<div class="bos">{{ ikon(simge, 32) }}{{ metin }}</div>{% endmacro %}
+
+{# Suzgecleri koruyarak sayfa degistirir #}
+{% macro sayfalama(sayfa, toplam, boyut) %}
+  {% set son = ((toplam or 0) + boyut - 1) // boyut %}
+  {% if son > 1 %}
+  {% set p = request.args.to_dict() %}
+  <nav class="sayfalama" aria-label="Sayfalar">
+    {% if sayfa > 1 %}{% set _ = p.update(sayfa=sayfa - 1) %}<a class="dugme ikincil ufak" href="?{{ p|urlencode }}">Önceki</a>{% endif %}
+    <span>Sayfa {{ sayfa|sayi }} / {{ son|sayi }}</span>
+    {% if sayfa < son %}{% set _ = p.update(sayfa=sayfa + 1) %}<a class="dugme ikincil ufak" href="?{{ p|urlencode }}">Sonraki</a>{% endif %}
+  </nav>
+  {% endif %}
+{% endmacro %}
+
+{% macro csv_baglantisi() %}
+  {% set p = request.args.to_dict() %}{% set _ = p.update(bicim='csv') %}
+  <a class="dugme ikincil" href="?{{ p|urlencode }}">{{ ikon('indir') }} Excel'e aktar</a>
+{% endmacro %}
+
+{% macro temsilci_secimi(temsilciler, secili, hepsi=True) %}
+  <label>Temsilci
+    <select name="temsilci" data-otomatik>
+      {% if hepsi %}<option value="">Tümü</option>{% endif %}
+      {% for t in temsilciler %}<option value="{{ t.SatisTemsilciID }}" {{ 'selected' if t.SatisTemsilciID == secili }}>{{ t.AdSoyad }}{{ ' · ' ~ t.Plaka if t.Plaka }}</option>{% endfor %}
+    </select>
+  </label>
+{% endmacro %}
+
+{% macro hedef_olcegi(satis, hedef) %}
+  {% set oran = (100 * satis / hedef)|round|int if hedef else 0 %}
+  <div class="satir ayrik kucuk" style="margin-bottom:6px"><span>{{ satis|para }}</span><span class="kalin">%{{ oran }}</span></div>
+  <div class="olcek" role="img" aria-label="Hedefin yüzde {{ oran }} kadarı"><div style="width:{{ [oran, 100]|min }}%"></div></div>
+{% endmacro %}
+
+{% macro gun_raporu(rapor) %}
+<div class="gostergeler">
+  <div class="gosterge"><span>{{ ikon('rota') }} Ziyaret</span><strong>{{ rapor.ziyaret.ToplamZiyaret or 0 }}</strong><small>{{ rapor.ziyaret.SatisYapilan or 0 }} tanesi satışlı</small></div>
+  <div class="gosterge"><span>{{ ikon('sepet') }} Satış tutarı</span><strong>{{ rapor.satis.SatisTutari|para }}</strong><small>{{ rapor.satis.SatisSayisi or 0 }} satış, {{ rapor.satis.SatilanAdet or 0 }} adet</small></div>
+  <div class="gosterge"><span>{{ ikon('para') }} Toplam tahsilat</span><strong>{{ rapor.tahsilat|sum(attribute='Tutar')|para }}</strong></div>
+  <div class="gosterge"><span>{{ ikon('kilit') }} Kasaya teslim edilecek nakit</span><strong>{{ rapor.tahsilat|selectattr('TahsilatTuru', 'equalto', 'Nakit')|sum(attribute='Tutar')|para }}</strong></div>
+</div>
+<div class="izgara iki">
+  <section class="kutu tabloluk"><header><h2>Ziyaret sonuçları</h2></header>
+    <div class="tablo"><table><tbody>
+      <tr><td>Satış yapıldı</td><td class="sag">{{ rapor.ziyaret.SatisYapilan or 0 }}</td></tr>
+      <tr><td>Satış yok</td><td class="sag">{{ rapor.ziyaret.SatisYok or 0 }}</td></tr>
+      <tr><td>Yetkili yok</td><td class="sag">{{ rapor.ziyaret.MusteriYok or 0 }}</td></tr>
+      <tr><td>Kapalı</td><td class="sag">{{ rapor.ziyaret.Kapali or 0 }}</td></tr>
+    </tbody></table></div>
+  </section>
+  <section class="kutu tabloluk"><header><h2>Tahsilat dökümü</h2></header>
+    {% if not rapor.tahsilat %}{{ bos('Bu gün tahsilat yok.', 'para') }}{% else %}
+    <div class="tablo"><table><tbody>
+      {% for t in rapor.tahsilat %}<tr><td>{{ TAHSILAT_TURLERI[t.TahsilatTuru] }} <span class="soluk">({{ t.Adet }})</span></td><td class="sag">{{ t.Tutar|para }}</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}
+  </section>
+</div>
+<section class="kutu tabloluk bosluk"><header><h2>Araçta azalan ürünler</h2><span class="soluk">{{ AZ_STOK }} adedin altı</span></header>
+  {% if not rapor.azalan_stok %}{{ bos('Azalan ürün yok.', 'tik') }}{% else %}
+  <div class="tablo"><table><thead><tr><th>Ürün</th><th class="sag">Kalan</th></tr></thead><tbody>
+    {% for s in rapor.azalan_stok %}<tr><td>{{ s.UrunAdi|urun_adi(s.UrunID) }}</td><td class="sag {{ 'borclu' if s.Miktar == 0 }}">{{ s.Miktar }}</td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+</section>
+{% endmacro %}

@@ -1,0 +1,38 @@
+{% extends "saha/taban.html" %}
+{% block icerik %}
+<div class="baslik"><div><h1>Merhaba, {{ kullanici.AdSoyad.split()[0] }}</h1>
+  <p>{{ bugun|tarih }} · {% if ozet.Plaka %}{{ ozet.Marka or '' }} {{ ozet.Model or '' }} <span class="plaka">{{ ozet.Plaka }}</span>{% else %}Size atanmış araç yok, yöneticinize bildirin.{% endif %}</p></div></div>
+
+<div class="izgara genis-dar">
+  <div class="dikey">
+    <section class="kutu siradaki">
+      {% if not duraklar %}
+        <h2>Bugün için planlanmış rota yok</h2><p class="soluk" style="margin-bottom:0">Müşteriler sayfasından rota dışı ziyaret başlatabilirsiniz.</p>
+      {% elif siradaki %}
+        <div class="satir ayrik"><div>
+          <div class="soluk">Sıradaki durak · {{ siradaki.SiraNo }} / {{ duraklar|length }}</div>
+          <h2 style="font-size:24px">{{ p.musteri_adi(siradaki) }}</h2>
+          <div class="soluk">{{ siradaki.Sehir|title }} · {{ siradaki.PostaKodu }}{% if siradaki.Bakiye > 0 %} · Borç {{ siradaki.Bakiye|para }}{% endif %}</div></div>
+          <a class="dugme" href="{{ url_for('ziyaret', durak=siradaki.RotaDurakID) }}">Ziyarete başla {{ ikon('sag', 18) }}</a></div>
+      {% else %}
+        <h2>Bugünkü rota tamamlandı</h2><p class="soluk">{{ duraklar|length }} durağın hepsi ziyaret edildi.</p><a class="dugme" href="{{ url_for('gun_sonu') }}">Gün sonu raporu</a>
+      {% endif %}
+    </section>
+    <nav class="karolar" aria-label="Kısayollar">
+      <a class="karo" href="{{ url_for('rota') }}"><span>{{ ikon('rota', 26) }}</span><span>Günlük rota<small>{{ ziyaret_edilen }} / {{ duraklar|length }} durak</small></span></a>
+      <a class="karo" href="{{ url_for('musteriler') }}"><span>{{ ikon('musteri', 26) }}</span><span>Müşterilerim<small>Kart, borç, tahsilat</small></span></a>
+      <a class="karo" href="{{ url_for('stok') }}"><span>{{ ikon('kamyon', 26) }}</span><span>Araç stoğum<small>Resimli ürün listesi</small></span></a>
+      <a class="karo" href="{{ url_for('satislarim') }}"><span>{{ ikon('sepet', 26) }}</span><span>Satışlarım<small>Geçmiş ve fişler</small></span></a>
+      <a class="karo" href="{{ url_for('talepler') }}"><span>{{ ikon('mesaj', 26) }}</span><span>Talepler<small>{{ ozet.AcikTalep }} bekleyen</small></span></a>
+      <a class="karo" href="{{ url_for('gun_sonu') }}"><span>{{ ikon('grafik', 26) }}</span><span>Gün sonu<small>Kasa teslimi</small></span></a>
+    </nav>
+  </div>
+  <section class="kutu dikey">
+    <h2>Bugün</h2>
+    <dl class="bilgi"><dt>Ziyaret</dt><dd class="sag">{{ ozet.BugunZiyaret }}</dd><dt>Satış</dt><dd class="sag">{{ ozet.BugunSatis|para }}</dd><dt>Tahsilat</dt><dd class="sag">{{ ozet.BugunTahsilat|para }}</dd></dl>
+    <div><h3 style="margin-bottom:8px">Bu ayki hedef</h3>
+    {% if ozet.AylikHedef %}{{ p.hedef_olcegi(ozet.AySatis, ozet.AylikHedef) }}<p class="soluk kucuk" style="margin-bottom:0">Hedef: {{ ozet.AylikHedef|para }}</p>
+    {% else %}<span class="soluk">Bu ay {{ ozet.AySatis|para }} satış yaptınız. Hedef tanımlanmamış.</span>{% endif %}</div>
+  </section>
+</div>
+{% endblock %}

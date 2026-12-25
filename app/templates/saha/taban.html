@@ -1,0 +1,15 @@
+{% extends "iskelet.html" %}
+{% import "parcalar.html" as p with context %}
+{% set menu = [('panel', 'Ana sayfa', 'ana'), ('rota', 'Rota', 'rota'), ('musteriler', 'Müşteriler', 'musteri'),
+               ('stok', 'Araç stoğu', 'kamyon'), ('gun_sonu', 'Gün sonu', 'grafik')] %}
+{% set etkin = {'ziyaret': 'rota', 'musteri_detay': 'musteriler'}.get(request.endpoint, request.endpoint) %}
+{% block govde %}
+<header class="saha-ust"><div>
+  <a class="marka" href="{{ url_for('panel') }}"><span>{{ ikon('kamyon', 22) }}</span><span>Sıcak Satış</span></a>
+  <nav aria-label="Ana menü">{% for uc, ad, simge in menu %}<a href="{{ url_for(uc) }}" class="{{ 'aktif' if etkin == uc }}">{{ ad }}</a>{% endfor %}</nav>
+  <div class="kim"><div>{{ kullanici.AdSoyad }}<small>Satış temsilcisi</small></div>
+    <a href="{{ url_for('cikis') }}" title="Çıkış yap" aria-label="Çıkış yap">{{ ikon('cikis', 22) }}</a></div>
+</div></header>
+<main class="saha">{{ p.mesajlar() }}{% block icerik %}{% endblock %}</main>
+<nav class="alt-menu" aria-label="Alt menü">{% for uc, ad, simge in menu %}<a href="{{ url_for(uc) }}" class="{{ 'aktif' if etkin == uc }}">{{ ikon(simge, 24) }}{{ ad }}</a>{% endfor %}</nav>
+{% endblock %}
